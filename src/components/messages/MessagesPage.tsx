@@ -9,10 +9,11 @@ import { matches as apiMatches, actions as apiActions } from '@/services/api';
 import { formatTimeAgo } from '@/utils/helpers';
 import { toast } from 'sonner';
 
-import { useNavigate } from 'react-router-dom';
+import { useMatch, useNavigate } from 'react-router-dom';
 
 export function MessagesPage({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate();
+  const activeMatchId = useMatch('/app/chat/:id')?.params.id;
   const { currentUser } = useAuth();
   const { socket, onlineUsers } = useSocket();
 
@@ -266,6 +267,7 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
               {filteredNewMatches.map(({ match, user }) => (
                 <motion.button
                   key={match.id}
+                  aria-current={activeMatchId === match.id ? 'page' : undefined}
                   onClick={() => navigate(`/app/chat/${match.id}`, { state: { user } })}
                   className="flex flex-col items-center gap-2 min-w-[72px]"
                   whileHover={{ scale: 1.05 }}
@@ -303,14 +305,15 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
             return (
               <motion.button
                 key={match.id}
+                aria-current={activeMatchId === match.id ? 'page' : undefined}
                 onClick={() => navigate(`/app/chat/${match.id}`, { state: { user } })}
-                className="w-full px-6 py-4 flex items-center gap-4 border-b border-gray-100 hover:bg-gray-50 transition-colors group"
+                className="dating-inbox-thread w-full px-6 py-4 flex items-center gap-4 border-b border-gray-100 hover:bg-gray-50 transition-colors group"
               >
                 <div className="relative flex-shrink-0">
                   <img
                     src={user.photos[0]}
                     alt={user.fullName}
-                    className="w-16 h-16 rounded-full object-cover"
+                    className="dating-inbox-avatar w-16 h-16 rounded-full object-cover"
                   />
                   {user.settings?.privacy?.showOnlineStatus !== false && onlineUsers.some(u => u.userId === user.id) && (
                     <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white rounded-full" />

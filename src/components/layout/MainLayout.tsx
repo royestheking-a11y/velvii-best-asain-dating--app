@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { Outlet, useMatch } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
@@ -15,7 +16,9 @@ export default function MainLayout() {
     const [matchCount, setMatchCount] = useState(0);
     const discovery = useMatch('/app');
     const chat = useMatch('/app/chat/:id');
+    const inbox = useMatch('/app/matches');
     const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
+    const splitMessaging = wide && Boolean(chat || inbox);
 
     useEffect(() => {
         const query = window.matchMedia('(min-width: 900px)');
@@ -45,14 +48,22 @@ export default function MainLayout() {
         };
     }, [userId, socket]);
 
-    const rail = wide && (discovery || chat)
+    const rail = wide && (discovery || splitMessaging)
         ? <Suspense fallback={<RouteLoading fullscreen={false} />}><Inbox compact /></Suspense>
         : undefined;
 
     return (
-        <div className="velvii-shell">
+        <div className={`velvii-shell${splitMessaging ? ' velvii-shell--messaging' : ''}`}>
             <main className="velvii-workspace">
-                <Suspense fallback={<RouteLoading fullscreen={false} />}><Outlet /></Suspense>
+                {splitMessaging && inbox ? (
+                    <section className="desktop-chat-empty">
+                        <span><MessageCircle size={30} aria-hidden="true" /></span>
+                        <h1>Your conversations</h1>
+                        <p>Choose a match from your inbox to open the chat.</p>
+                    </section>
+                ) : (
+                    <Suspense fallback={<RouteLoading fullscreen={false} />}><Outlet /></Suspense>
+                )}
             </main>
             <BottomNav matchCount={matchCount} rail={rail} />
         </div>

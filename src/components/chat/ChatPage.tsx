@@ -490,12 +490,12 @@ function ChatConversation({ matchId, otherUser }: { matchId: string; otherUser: 
   return (
     <div className="velvii-page velvii-chat bg-white flex flex-col">
       {/* Header */}
-      <div className={`p-4 border-b border-gray-200 flex items-center justify-between z-10 ${otherUser.email === 'team@velvii.app' ? 'bg-gradient-to-r from-orange-500 to-pink-600 text-white' : 'bg-white'}`}>
+      <div className={`chat-header p-4 border-b border-gray-200 flex items-center justify-between z-10 ${otherUser.email === 'team@velvii.app' ? 'bg-gradient-to-r from-orange-500 to-pink-600 text-white' : 'bg-white'}`}>
         <div className="flex items-center gap-3">
           <button aria-label="Back to matches" onClick={onBack} className="w-10 h-10 rounded-full hover:bg-black/10 flex items-center justify-center transition-colors">
             <ArrowLeft className={`w-5 h-5 ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-700'}`} />
           </button>
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowProfile(true)}>
+          <button type="button" className="chat-peer flex items-center gap-3" onClick={() => setShowProfile(true)}>
             <img src={otherUser.photos[0]} alt={otherUser.fullName} className="w-10 h-10 rounded-full object-cover" />
             <div>
               <h3 className={`text-lg font-bold ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-900'}`}>{otherUser.fullName}</h3>
@@ -507,20 +507,21 @@ function ChatConversation({ matchId, otherUser }: { matchId: string; otherUser: 
                     : 'Offline'}
               </p>
             </div>
-          </div>
+          </button>
         </div>
         <div className="flex items-center gap-2 relative">
-          <button onClick={handleCallUser} className={`w-10 h-10 rounded-full hover:bg-black/10 flex items-center justify-center ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-700'}`}>
+          <button type="button" aria-label="Call" onClick={handleCallUser} className={`w-10 h-10 rounded-full hover:bg-black/10 flex items-center justify-center ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-700'}`}>
             <Phone className="w-5 h-5" />
           </button>
-          <button onClick={() => setShowMenu(!showMenu)} className={`w-10 h-10 rounded-full hover:bg-black/10 flex items-center justify-center ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-700'}`}>
+          <button type="button" aria-label="Conversation options" aria-expanded={showMenu} onClick={() => setShowMenu(!showMenu)} className={`w-10 h-10 rounded-full hover:bg-black/10 flex items-center justify-center ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-700'}`}>
             <MoreVertical className="w-5 h-5" />
           </button>
         </div>
       </div>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="chat-timeline flex-1 overflow-y-auto">
+        <div className="chat-transcript space-y-4">
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center">
             <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4">
@@ -610,31 +611,31 @@ function ChatConversation({ matchId, otherUser }: { matchId: string; otherUser: 
           })
         )}
         <div ref={messagesEndRef} />
+        </div>
       </div>
 
       {/* Input Area */}
-      <div className="p-4 bg-white border-t border-gray-100 pb-8">
-        <div className="flex items-center gap-2 bg-gray-50 p-2 rounded-3xl border border-gray-200">
+      <div className="chat-composer">
+        <form className="chat-composer-form" onSubmit={event => { event.preventDefault(); void handleSend(); }}>
           <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
           <button
-            onClick={() => fileInputRef.current?.click()}
+            type="button" aria-label="Attach photo" onClick={() => fileInputRef.current?.click()}
             className="w-10 h-10 rounded-full hover:bg-gray-200 flex items-center justify-center text-gray-500">
             <ImageIcon className="w-6 h-6" />
           </button>
           <input
             value={inputText}
             onChange={e => setInputText(e.target.value)}
-            onKeyPress={e => e.key === 'Enter' && handleSend()}
-            placeholder="Type a message..."
+            aria-label="Message" placeholder="Type a message..."
             className="flex-1 bg-transparent border-none outline-none px-2"
           />
           <button
-            onClick={handleSend}
+            type="submit" aria-label="Send message"
             disabled={!inputText.trim()}
             className={`w-10 h-10 rounded-full flex items-center justify-center text-white transition-all ${inputText.trim() ? 'dating-chat-accent shadow-md' : 'bg-gray-300'}`}>
             <Send className="w-5 h-5 ml-0.5" />
           </button>
-        </div>
+        </form>
       </div>
 
       {/* Context Menu for Messages */}
@@ -923,7 +924,7 @@ const MessageBubble = ({ message, isOwn, otherUser, onContextMenu }: any) => {
         }`}>
         {message.type === 'image' ? (
           <div className="mb-1">
-            <img src={message.content} alt="Content" loading={getMediaDataSettings().dataSaver ? "lazy" : "eager"} className="rounded-lg max-w-full" />
+            <img src={message.content} alt="Content" loading={getMediaDataSettings().dataSaver ? "lazy" : "eager"} className="chat-attachment" decoding="async" />
           </div>
         ) : (
           <p className="text-[15px] leading-relaxed break-words">{message.content}</p>
