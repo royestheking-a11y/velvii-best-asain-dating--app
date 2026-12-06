@@ -1,210 +1,151 @@
-import React, { useState, useEffect } from 'react';
-import { ChevronLeft, Crown, Heart } from 'lucide-react';
-import { motion } from 'motion/react';
-import { User, Match } from '@/types';
-import { useAuth } from '@/contexts/AuthContext';
-import { actions as apiActions, matches as apiMatches } from '@/services/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight, ChevronLeft, Crown, Heart, LockKeyhole, UserRound } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import type { User } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
+import { actions } from '@/services/api';
+import { calculateAge } from '@/utils/helpers';
 import { ProfileDetailModal } from '../swipe/ProfileDetailModal';
-import { generateId } from '@/utils/helpers';
 
-import { useNavigate } from 'react-router-dom';
-
-export const WhoLikesMePage: React.FC = () => {
+export function WhoLikesMePage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const [likesYou, setLikesYou] = useState<Array<User | undefined>>([]);
+  const userId = currentUser?.id;
+  const [likes, setLikes] = useState<Array<User | undefined>>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const request = useRef(0);
+  const matchPending = useRef(false);
 
-  const onClose = () => navigate(-1);
-  const onPremiumClick = () => navigate('/app/premium');
+  const loadLikes = useCallback(async () => {
+    if (!userId) return;
+    const version = ++request.current;
+    setStatus('loading');
+    try {
+      const data = await actions.getLikes(userId);
+      if (request.current !== version) return;
+      setLikes(data.map(item => item.user));
+      setStatus('ready');
+    } catch {
+      if (request.current === version) setStatus('error');
+    }
+  }, [userId]);
 
   useEffect(() => {
-    if (currentUser) {
-      loadLikes();
-    }
-  }, [currentUser]);
+    void loadLikes();
+    return () => { request.current++; };
+  }, [loadLikes]);
 
-  const loadLikes = async () => {
-    if (!currentUser) return;
+  const likeBack = async (profile: User) => {
+    if (!userId || matchPending.current) return;
+    matchPending.current = true;
     try {
-      setLoading(true);
-      // API now returns [{ ..., user: User }, ...]
-      const likesData: any[] = await apiActions.getLikes(currentUser.id);
-      const users = likesData.map(item => item.user);
-      setLikesYou(users);
-    } catch (error) {
-      console.error("Failed to load likes", error);
-      toast.error("Could not load likes");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleInteract = (user?: User) => {
-    if (currentUser?.isPremium && user) {
-      setSelectedUser(user);
-    } else {
-      onPremiumClick();
-    }
-  };
-
-  const handleMatch = async () => {
-    if (!currentUser || !selectedUser) return;
-
-    try {
-      // Use API to Like back (which creates match)
-      const response = await apiActions.like(currentUser.id, selectedUser.id, 'like');
-
-      if (response.match) {
-        toast.success("It's a Match! 🎉", {
-          description: `You and ${selectedUser.fullName} can now chat!`,
-          duration: 4000
-        });
-        // Update local list
-        setLikesYou(prev => prev.filter(u => u?.id !== selectedUser.id));
+      const { match } = await actions.like(userId, profile.id, 'like');
+      if (match) {
+        setLikes(current => current.filter(user => user?.id !== profile.id));
+        window.dispatchEvent(new Event('velvii-match-updated'));
+        toast.success(`You matched with ${profile.fullName.split(' ')[0]}!`);
       } else {
-        // Should verify if backend treats existing like as match trigger?
-        // If they already liked us, and we swipe them, it creates match. 
-        // In WhoLikesMe, we are seeing people who ALREADY liked us.
-        // So if we like them back, it GUARANTEES a match.
-        // But let's check backend logic: router.post('/like', ... checks for mutual like).
-        // Yes, mutual like check is there.
+        toast.success('Like sent');
       }
-    } catch (error) {
-      console.error("Match error", error);
-      toast.error("Failed to match");
+    } catch {
+      toast.error('Couldn’t send your like. Try again.');
+    } finally {
+      matchPending.current = false;
     }
-
-    setSelectedUser(null);
   };
 
-  if (!currentUser) return null;
+  const hasLockedProfiles = likes.some(user => !user);
+  const vipLink = '/app/premium';
 
   return (
-    <div className="velvii-detail-screen profile-service-screen velvii-detail-screen fixed inset-0 z-50 overflow-y-auto">
-      {/* Header */}
-      <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
-        <button
-          onClick={onClose}
-          className="w-10 h-10 flex items-center justify-center hover:bg-gray-100 rounded-full transition-colors"
-        >
-          <ChevronLeft className="w-6 h-6 text-gray-900" />
-        </button>
-        <h1 className="text-xl font-bold">See Who Likes Me</h1>
-      </div>
+    <div className="incoming-likes fixed inset-0 z-50 overflow-y-auto">
+      <header className="incoming-likes-header">
+        <div>
+          <button type="button" aria-label="Go back" onClick={() => {
+            if (window.history.state?.idx > 0) navigate(-1);
+            else navigate('/app/profile', { replace: true });
+          }}><ChevronLeft size={23} /></button>
+          <h1>See Who Likes Me</h1>
+        </div>
+      </header>
 
-      {/* Content */}
-      <div className="p-4 safe-area-bottom">
-
-        {/* Loading State */}
-        {loading && (
-          <div className="flex justify-center py-10">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500"></div>
+      <main className="incoming-likes-body">
+        {status === 'loading' && (
+          <div role="status">
+            <span className="sr-only">Loading likes…</span>
+            <div className="incoming-likes-summary incoming-likes-placeholder velvii-skeleton" aria-hidden="true" />
+            <div className="incoming-likes-grid" aria-hidden="true">
+              {[0, 1, 2, 3].map(index => <div key={index} className="incoming-like-card velvii-skeleton" />)}
+            </div>
           </div>
         )}
-
-        {!loading && (
+        {status === 'error' && (
+          <div className="incoming-likes-empty" role="status">
+            <h2>Couldn’t load your likes</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="velvii-secondary" onClick={loadLikes}>Try again</button>
+          </div>
+        )}
+        {status === 'ready' && (
           <>
-            {/* Premium Prompt (if not premium) */}
-            {!currentUser.isPremium && (
-              <button type="button" onClick={onPremiumClick} className="vip-profile-banner vip-likes-banner">
-                <span className="vip-profile-icon"><Crown size={24} /></span>
-                <span><strong>Reveal your likes</strong><small>See who already liked you with Velvii VIP.</small></span>
-                <ChevronLeft className="vip-banner-chevron" size={20} />
-              </button>
-            )}
-
-            {/* Likes Count */}
-            <div className="vip-likes-count rounded-3xl p-8 text-center mb-6 relative overflow-hidden">
-              {/* Glass overlay */}
-              <div className="absolute inset-0 bg-white/10 backdrop-blur-sm" />
-
-              {/* Glow effects */}
-              <div className="absolute top-0 right-0 w-40 h-40 bg-white/20 rounded-full blur-3xl" />
-              <div className="absolute bottom-0 left-0 w-32 h-32 bg-pink-600/30 rounded-full blur-2xl" />
-
-              <div className="relative z-10">
-                <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-white/20 backdrop-blur-sm shadow-2xl mb-4">
-                  <Heart className="w-10 h-10 text-white fill-white" />
-                </div>
-
-                <h2 className="text-5xl mb-2 text-white font-bold">{likesYou.length}</h2>
-                <p className="text-white/90 text-lg font-medium">
-                  {likesYou.length === 1 ? 'person likes you' : 'people like you'}
-                </p>
-              </div>
+            <div className="incoming-likes-summary">
+              <span className="incoming-likes-heart"><Heart size={24} fill="currentColor" aria-hidden="true" /></span>
+              <h2><strong>{likes.length}</strong> {likes.length === 1 ? 'person likes you' : 'people like you'}</h2>
+              {hasLockedProfiles && <Link className="incoming-likes-vip" to={vipLink}>
+                <Crown size={18} aria-hidden="true" /> Reveal with VIP <ArrowRight size={16} aria-hidden="true" />
+              </Link>}
             </div>
+            {likes.length ? (
+              <ul className="incoming-likes-grid" aria-label="Incoming likes">
+                {likes.map((user, index) => {
+                  const name = user?.fullName?.split(' ')[0] || 'Member';
+                  const photo = user?.photos?.[0];
+                  const age = user && !user.settings?.privacy?.hideAge
+                    ? (user.dateOfBirth ? calculateAge(user.dateOfBirth) : user.age)
+                    : undefined;
 
-            {/* Likes Grid */}
-            {likesYou.length > 0 && (
-              <div className="grid grid-cols-2 gap-3">
-                {likesYou.map((user, index) => (
-                  <motion.div
-                    key={user?.id ?? index}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => handleInteract(user)}
-                    className="relative rounded-2xl overflow-hidden aspect-[3/4] cursor-pointer shadow-sm"
-                  >
-                    {user
-                      ? <img src={user.photos[0]} alt={user.fullName} className="w-full h-full object-cover" />
-                      : <div className="vip-locked-photo" aria-hidden="true" />}
-
-                    {/* Gradient Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/60" />
-
-                    {/* Lock Icon (if not premium) */}
-                    {!user && (
-                      <div className="absolute inset-0 flex items-center justify-center z-10">
-                        <div className="w-14 h-14 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center border border-white/20">
-                          <Crown className="w-7 h-7 text-white" />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* User Info */}
-                    <div className="absolute bottom-0 left-0 right-0 p-4 text-white z-10">
-                      <p className="text-lg font-bold">
-                        {user ? user.fullName.split(' ')[0] : 'Hidden profile'}
-                      </p>
-                      {user?.dateOfBirth && (
-                        <p className="text-sm opacity-90">
-                          {new Date().getFullYear() - new Date(user.dateOfBirth).getFullYear()}
-                        </p>
+                  return (
+                    <li key={user?.id ?? index}>
+                      {user ? (
+                        <button className="incoming-like-card incoming-like-profile" type="button"
+                          aria-label={`View ${name}’s profile`} onClick={() => setSelectedUser(user)}>
+                          {photo ? <img src={photo} alt="" loading={index < 4 ? 'eager' : 'lazy'} decoding="async" />
+                            : <UserRound className="incoming-like-avatar" size={56} aria-hidden="true" />}
+                          <span className="incoming-like-name">{name}{age ? `, ${age}` : ''}</span>
+                        </button>
+                      ) : (
+                        <Link to={vipLink} className="incoming-like-card incoming-like-locked"
+                          aria-label={`Reveal hidden profile ${index + 1} with VIP`}>
+                          <UserRound className="incoming-like-avatar" size={64} aria-hidden="true" />
+                          <span className="incoming-like-lock"><LockKeyhole size={17} aria-hidden="true" /> Hidden profile</span>
+                        </Link>
                       )}
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-
-            {/* Empty State */}
-            {likesYou.length === 0 && (
-              <div className="bg-white rounded-3xl p-10 text-center relative overflow-hidden shadow-sm border border-gray-100">
-                <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-gray-50 mb-5">
-                  <Heart className="w-10 h-10 text-gray-300" />
-                </div>
-                <h3 className="text-2xl mb-2 text-gray-900 font-bold">No Likes Yet</h3>
-                <p className="text-gray-500">
-                  Keep swiping! Someone will like you soon.
-                </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="incoming-likes-empty">
+                <Heart size={32} aria-hidden="true" />
+                <h2>No likes yet</h2>
+                <p>Keep exploring to meet people nearby.</p>
+                <Link className="velvii-secondary" to="/app">Back to Discover</Link>
               </div>
             )}
           </>
         )}
-      </div>
+      </main>
 
-      {/* Profile Detail Modal Interaction */}
       {selectedUser && (
         <ProfileDetailModal
           user={selectedUser}
-          age={selectedUser.dateOfBirth ? new Date().getFullYear() - new Date(selectedUser.dateOfBirth).getFullYear() : 25}
+          age={selectedUser.dateOfBirth ? calculateAge(selectedUser.dateOfBirth) : selectedUser.age}
           onClose={() => setSelectedUser(null)}
-          onLike={handleMatch}
-          onSuperLike={handleMatch}
+          onLike={() => void likeBack(selectedUser)}
         />
       )}
     </div>
   );
-};
+}

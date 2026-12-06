@@ -287,10 +287,7 @@
 .vip-profile-banner strong, .vip-profile-banner small { display: block; }
 .vip-profile-banner strong { font-size: 17px; font-weight: 800; }
 .vip-profile-banner small { color: #f1d8ca; font-size: 12px; margin-top: 3px; }
-.vip-likes-banner { margin-bottom: 16px; }
 .vip-banner-chevron { transform: rotate(180deg); }
-.vip-likes-count { background: #372631; }
-.vip-locked-photo { height: 100%; width: 100%; background: radial-gradient(at 20% 10%, #dab39a, #8b526b 45%, #372631); }
 @media (min-width: 800px) {
   .vip-screen { padding-inline: 30px; }
   .vip-layout { grid-template-columns: 1.1fr .9fr; gap: 25px; margin-top: clamp(36px, 10vh, 104px); align-items: stretch; }
@@ -581,3 +578,35 @@ label.velvii-signup-consent { display: flex; align-items: center; gap: 10px; min
 .matches-placeholder-row > div span:first-child { width: 60%; }
 
 .velvii-route-loading { display: grid; place-items: center; min-height: min(45dvh, 320px); color: var(--velvii-muted); }
+
+.incoming-likes { background: var(--velvii-paper); color: var(--velvii-ink); }
+.incoming-likes-header { position: sticky; top: 0; z-index: 3; padding-top: env(safe-area-inset-top); background: #fffdfb; border-bottom: 1px solid #f0ded7; }
+.incoming-likes-header > div, .incoming-likes-body { max-width: 940px; margin-inline: auto; padding-inline: clamp(16px, 3vw, 28px); }
+.incoming-likes-header > div { display: flex; align-items: center; gap: 12px; min-height: 68px; }
+.incoming-likes-header button { display: grid; place-items: center; width: 44px; height: 44px; background: #fff6f0; border: 1px solid #f2ded5; border-radius: 14px; }
+.incoming-likes-header h1 { font-size: 20px; font-weight: 750; letter-spacing: -.02em; }
+.incoming-likes-body { padding-block: 18px max(28px, env(safe-area-inset-bottom)); }
+.incoming-likes-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; padding: clamp(14px, 3vw, 22px); border: 1px solid #f2cfc4; border-radius: 22px; background: linear-gradient(112deg, #ffe6dd, #fff0e3); }
+.incoming-likes-summary h2 { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 650; }
+.incoming-likes-summary strong { font-size: clamp(28px, 5vw, 38px); line-height: 1; letter-spacing: -.055em; color: #a8383a; }
+.incoming-likes-heart { display: grid; place-items: center; flex: none; width: 48px; height: 48px; color: #b63a4a; background: #fff8f4; border-radius: 16px; }
+.incoming-likes-vip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-left: auto; padding-inline: 14px; border-radius: 13px; background: #a83340; color: white; font-size: 14px; font-weight: 700; }
+.incoming-likes-vip:hover { background: #8d2533; }
+.incoming-likes-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 2vw, 16px); margin: 0; padding: 0; list-style: none; }
+.incoming-like-card { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid #efd5cd; border-radius: 18px; }
+.incoming-like-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
+.incoming-like-profile { background: #f4d4cf; }
+.incoming-like-name { position: absolute; inset: auto 0 0; padding: 28px 12px 12px; background: linear-gradient(transparent, #25171de8); color: white; text-align: left; font-weight: 750; }
+.incoming-like-locked { background: radial-gradient(ellipse at 20% 15%, #fff1df, #f8d7cb 72%); color: #a65253; }
+.incoming-like-locked:hover { border-color: #bd6d65; }
+.incoming-like-avatar { width: 42%; height: auto; max-width: 76px; opacity: .42; stroke-width: 1.15; }
+.incoming-like-lock { position: absolute; inset: auto 8px 10px; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 5px; background: #fff8f4; color: #86403d; border-radius: 10px; font-size: 12px; font-weight: 650; }
+.incoming-likes-placeholder { min-height: 96px; background: #f6dfd7; }
+.incoming-likes-empty { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; text-align: center; background: #fffdfb; border: 1px solid #f0ded7; border-radius: 22px; }
+.incoming-likes-empty svg { color: var(--velvii-accent); }
+.incoming-likes-empty h2 { font-size: 20px; font-weight: 750; }
+.incoming-likes-empty p { color: var(--velvii-muted); }
+.incoming-likes :focus-visible { outline: 2px solid #aa3d4d; outline-offset: 3px; }
+@media (min-width: 620px) { .incoming-likes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 860px) { .incoming-likes-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .incoming-likes-vip { width: 100%; } }
