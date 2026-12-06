@@ -1,6 +1,6 @@
 const { getAdultAge } = require('../utils/age');
 const { randomBytes } = require('node:crypto');
-const { withAccountSession } = require('../utils/accountSession');
+const { withAccountSession, requireAccountSession } = require('../utils/accountSession');
 const { passwordMatches } = require('../utils/passwords');
 const express = require('express');
 const router = express.Router();
@@ -9,6 +9,17 @@ const User = require('../models/User');
 const { cloudinary } = require('../config/cloudinary');
 const { OAuth2Client } = require('google-auth-library');
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+router.get('/session', requireAccountSession, async (req, res) => {
+    try {
+        const user = await User.findById(req.accountId).select('-password -googleSubject');
+        if (!user) return res.status(401).json({ code: 'ACCOUNT_SESSION_INVALID', error: 'Sign in again to continue.' });
+        res.set('Cache-Control', 'no-store').json(await withAccountSession(user, req.accountSession));
+    } catch (error) {
+        console.error('Account session refresh unavailable', error.name);
+        res.status(503).json({ error: 'Velvii is reconnecting. Please try again shortly.' });
+    }
+});
 
 // Google Identity Services returns a signed ID token.
 router.post('/google', async (req, res) => {
@@ -77,7 +88,7 @@ router.post('/google', async (req, res) => {
         user.lastActive = new Date();
         user.isOnline = true;
         await user.save();
-        res.json(withAccountSession(user));
+        res.json(await withAccountSession(user));
     } catch (error) {
         if (error.code === 11000) {
             return res.status(409).json({ error: 'The account changed during sign-in. Please try again.' });
@@ -140,7 +151,7 @@ router.post('/signup', async (req, res) => {
         const newUser = new User(userData);
         await newUser.save();
 
-        res.status(201).json(withAccountSession(newUser));
+        res.status(201).json(await withAccountSession(newUser));
     } catch (error) {
         console.error("Signup Error:", error);
         res.status(500).json({ error: 'Server error during signup' });
@@ -173,7 +184,7 @@ router.post('/login', async (req, res) => {
         user.isOnline = true;
         await user.save();
 
-        res.json(withAccountSession(user));
+        res.json(await withAccountSession(user));
     } catch (error) {
         console.error("Login Error:", error);
         res.status(500).json({ error: 'Server error during login' });

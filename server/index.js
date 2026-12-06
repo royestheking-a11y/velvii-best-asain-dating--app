@@ -54,7 +54,7 @@ async function connectDatabase() {
 }
 void connectDatabase();
 
-app.use(['/api/users', '/api/matches', '/api/actions', '/api/messages'], (req, res, next) => {
+app.use(['/api/auth', '/api/users', '/api/matches', '/api/actions', '/api/messages'], (req, res, next) => {
     if (mongoose.connection.readyState === 1) return next();
     res.set('Retry-After', '10').status(503).json({ error: 'Velvii is reconnecting. Please try again shortly.' });
 });
@@ -69,7 +69,7 @@ app.use('/api/actions', require('./routes/actions'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/upload', require('./routes/upload')); // Generic image upload
 
-// Health check endpoint for keep-alive pings (cron-job.org)
+// Public readiness endpoint.
 app.get('/api/health', (req, res) => {
     const databaseReady = mongoose.connection.readyState === 1;
     res.status(databaseReady ? 200 : 503).json({
@@ -79,6 +79,34 @@ app.get('/api/health', (req, res) => {
         uptime: process.uptime()
     });
 });
+
+function startRenderHeartbeat() {
+    if (process.env.RENDER_SELF_PING === 'false' || !process.env.RENDER_EXTERNAL_URL) return;
+    let baseUrl;
+    try {
+        baseUrl = new URL(process.env.RENDER_EXTERNAL_URL);
+    } catch {
+        console.warn('Render heartbeat disabled because the public URL is invalid.');
+        return;
+    }
+    if (baseUrl.protocol !== 'https:' || !baseUrl.hostname.endsWith('.onrender.com')) return;
+
+    const healthUrl = new URL('/api/health', baseUrl);
+    let previousStatus;
+    setInterval(async () => {
+        let status;
+        try {
+            const response = await fetch(healthUrl, { signal: AbortSignal.timeout(8000), redirect: 'error' });
+            status = response.status;
+            await response.body?.cancel();
+        } catch {
+            status = 'unreachable';
+        }
+        if (status !== 200 && status !== previousStatus) console.warn('Render heartbeat reported', status);
+        if (status === 200 && previousStatus && previousStatus !== 200) console.info('Render heartbeat recovered.');
+        previousStatus = status;
+    }, 10 * 60 * 1000).unref();
+}
 
 const server = http.createServer(app);
 
@@ -418,6 +446,7 @@ const isBanglish = (text) => {
 
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
+    startRenderHeartbeat();
     console.log(`SERVER RUNNING on port ${PORT}`);
     console.log("------------------------------------------");
     console.log("🚀 GEMINI AI SYSTEM ACTIVATED");

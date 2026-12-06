@@ -1,3 +1,4 @@
+import { canRecover, useConnectionRecovery } from '@/utils/useConnectionRecovery';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, Crown, Heart, LockKeyhole, UserRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -14,21 +15,20 @@ export function WhoLikesMePage() {
   const userId = currentUser?.id;
   const [likes, setLikes] = useState<Array<User | undefined>>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'connection' | 'unavailable'>('loading');
   const request = useRef(0);
   const matchPending = useRef(false);
 
   const loadLikes = useCallback(async () => {
     if (!userId) return;
     const version = ++request.current;
-    setStatus('loading');
     try {
       const data = await actions.getLikes(userId);
       if (request.current !== version) return;
       setLikes(data.map(item => item.user));
       setStatus('ready');
-    } catch {
-      if (request.current === version) setStatus('error');
+    } catch (error) {
+      if (request.current === version) setStatus(canRecover(error) ? 'connection' : 'unavailable');
     }
   }, [userId]);
 
@@ -36,6 +36,8 @@ export function WhoLikesMePage() {
     void loadLikes();
     return () => { request.current++; };
   }, [loadLikes]);
+
+  useConnectionRecovery(status === 'connection', loadLikes);
 
   const likeBack = async (profile: User) => {
     if (!userId || matchPending.current) return;
@@ -73,20 +75,17 @@ export function WhoLikesMePage() {
 
       <main className="incoming-likes-body">
         {status === 'loading' && (
-          <div role="status">
-            <span className="sr-only">Loading likes…</span>
+          <div role="status" aria-label="Loading likes">
             <div className="incoming-likes-summary incoming-likes-placeholder velvii-skeleton" aria-hidden="true" />
             <div className="incoming-likes-grid" aria-hidden="true">
               {[0, 1, 2, 3].map(index => <div key={index} className="incoming-like-card velvii-skeleton" />)}
             </div>
           </div>
         )}
-        {status === 'error' && (
-          <div className="incoming-likes-empty" role="status">
-            <h2>Couldn’t load your likes</h2>
-            <p>Check your connection and try again.</p>
-            <button type="button" className="velvii-secondary" onClick={loadLikes}>Try again</button>
-          </div>
+        {(status === 'connection' || status === 'unavailable') && (
+          <p className="velvii-connection-note" role="status">
+            {status === 'connection' ? 'Likes will reconnect automatically.' : 'Likes are unavailable right now.'}
+          </p>
         )}
         {status === 'ready' && (
           <>

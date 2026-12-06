@@ -1,3 +1,4 @@
+import { canRecover, useConnectionRecovery } from '@/utils/useConnectionRecovery';
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, Trash2, Phone, PhoneIncoming, CheckCircle2, XCircle, Image as ImageIcon, Flame } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -20,11 +21,11 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [whoLikesYouCount, setWhoLikesYouCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<'connection' | 'unavailable' | null>(null);
   const loadVersion = useRef(0);
   const userId = currentUser?.id;
   const hasMatches = newMatches.length > 0 || conversations.length > 0;
-  const showSkeleton = loading && !hasMatches;
+  const showSkeleton = loading && !loadError && !hasMatches;
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -137,7 +138,7 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
     if (!userId) return;
     const request = ++loadVersion.current;
     setLoading(true);
-    setLoadError(false);
+
     void apiActions.getLikes(userId).then(likes => {
       if (request === loadVersion.current) setWhoLikesYouCount(likes.length);
     }).catch(error => console.error('Failed to load incoming likes', error));
@@ -158,16 +159,19 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
         .filter(m => m.lastMessage)
         .sort((a, b) => new Date(b.lastMessage.createdAt).getTime() - new Date(a.lastMessage.createdAt).getTime());
 
+      setLoadError(null);
       setNewMatches(newMatchesList);
       setConversations(conversationsList);
     } catch (error) {
       if (request !== loadVersion.current) return;
-      setLoadError(true);
+      setLoadError(canRecover(error) ? 'connection' : 'unavailable');
       console.error("Failed to load messages", error);
     } finally {
       if (request === loadVersion.current) setLoading(false);
     }
   };
+
+  useConnectionRecovery(loadError === 'connection', loadData);
 
   const handleDeleteMatch = (matchId: string, e: React.MouseEvent) => {
     e.preventDefault();
@@ -223,10 +227,10 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
       {/* Content - Scrollable Area */}
       <div className="flex-1 overflow-y-auto pb-6 scrollbar-hide">
         {showSkeleton && <MatchesSkeleton />}
-        {loadError && (
-          <div role="status" className="mx-4 mt-4 rounded-xl bg-orange-50 p-4 text-sm">
-            Couldn’t load matches. <button type="button" className="velvii-text-button" onClick={loadData}>Try again</button>
-          </div>
+        {loadError && !hasMatches && (
+          <p role="status" className="velvii-connection-note">
+            {loadError === 'connection' ? 'Matches will reconnect automatically.' : 'Matches are unavailable right now.'}
+          </p>
         )}
 
         {/* Who Likes You */}
@@ -426,8 +430,7 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
   );
 };
 const MatchesSkeleton = () => (
-  <div role="status" className="matches-placeholder">
-    <span className="sr-only">Loading matches…</span>
+  <div role="status" aria-label="Loading matches" className="matches-placeholder">
     <div aria-hidden="true">
       <div className="matches-placeholder-new">
         <div className="velvii-skeleton matches-placeholder-heading" />

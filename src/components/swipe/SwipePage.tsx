@@ -1,3 +1,4 @@
+import { canRecover, useConnectionRecovery } from '@/utils/useConnectionRecovery';
 import React, { useState, useEffect, useRef } from 'react';
 import { Crown, Heart, MapPin, SlidersHorizontal } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -21,7 +22,7 @@ export const SwipePage: React.FC = () => {
   const { socket } = useSocket();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<'connection' | 'unavailable' | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [matchState, setMatchState] = useState<{ id: string; user: User } | null>(null);
   const [swipeDirection, setSwipeDirection] = useState<'like' | 'dislike' | 'superlike' | null>(null);
@@ -58,7 +59,8 @@ export const SwipePage: React.FC = () => {
 
   // Reload when filters change locally
   useEffect(() => {
-    if (currentUser) loadUsers();
+    if (currentUser) void loadUsers();
+    return () => { latestLoad.current++; };
   }, [filters, currentUser?.id, currentUser?.location?.coordinates?.lat, currentUser?.location?.coordinates?.lng]);
 
   // Sync with global filter settings (e.g. changed in SettingsPage)
@@ -89,7 +91,6 @@ export const SwipePage: React.FC = () => {
 
     const request = ++latestLoad.current;
     setIsLoading(true);
-    setLoadError(false);
 
     try {
       const allUsers = await usersApi.getDiscovery(currentUser.id);
@@ -123,15 +124,14 @@ export const SwipePage: React.FC = () => {
         ? usersWithDist.filter(item => item.dist <= 200) : [];
       if (request !== latestLoad.current) return;
       const results = nearby.length ? nearby : expanded;
+      setLoadError(null);
       setExpandedDistance(expanded.length > 0);
       setUsers(results.sort((a, b) => a.dist - b.dist).map(item => item.user));
       setLastSwipeAction(null);
       setCurrentIndex(0);
     } catch (error) {
       if (request !== latestLoad.current) return;
-      setUsers([]);
-      setExpandedDistance(false);
-      setLoadError(true);
+      setLoadError(canRecover(error) ? 'connection' : 'unavailable');
     } finally {
       if (request === latestLoad.current) setIsLoading(false);
     }
@@ -139,6 +139,8 @@ export const SwipePage: React.FC = () => {
 
 
 
+
+  useConnectionRecovery(loadError === 'connection' && !decisionPending, loadUsers);
 
   const handleSwipe = async (action: 'like' | 'dislike' | 'superlike') => {
     if (decisionLock.current) return;
@@ -278,9 +280,8 @@ export const SwipePage: React.FC = () => {
       {/* Cards Container */}
       <div className="velvii-discover-body">
         <div className="velvii-discover-content">
-          {isLoading ? (
-            <div className="velvii-deck" role="status">
-              <span className="sr-only">Finding profiles…</span>
+          {isLoading && !loadError ? (
+            <div className="velvii-deck" role="status" aria-label="Finding profiles">
               <div className="swipe-card-layout" aria-hidden="true">
                 <div className="velvii-skeleton discover-placeholder">
                   <span /><span />
@@ -290,12 +291,10 @@ export const SwipePage: React.FC = () => {
                 </div>
               </div>
             </div>
-          ) : loadError ? (
-            <section className="velvii-empty" role="status">
-              <h2>Couldn’t load Discover</h2>
-              <p>Check your connection and try again.</p>
-              <button className="velvii-primary" onClick={loadUsers}>Try again</button>
-            </section>
+          ) : loadError && !hasMore ? (
+            <p className="velvii-connection-note" role="status">
+              {loadError === 'connection' ? 'Discover will reconnect automatically.' : 'Discover is unavailable right now.'}
+            </p>
           ) : hasMore ? (
             <div className="velvii-deck">
               <AnimatePresence custom={{ direction: swipeDirection }}>

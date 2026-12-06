@@ -88,8 +88,7 @@ Now we deploy the React/Vite frontend.
 ---
 
 ## ⚡ Performance Note
-Render Free Tier spins down after inactivity (15 mins). The first request might take 50 seconds to wake up.
-*   **Solution**: Upgrade to Render Starter ($7/mo) OR use a service like `cron-job.org` to ping your backend URL every 10 minutes to keep it awake.
+Render supplies `RENDER_EXTERNAL_URL` to the backend. While the process is running, it checks its public `/api/health` endpoint every 10 minutes. Set `RENDER_SELF_PING=false` to disable it. A stopped process cannot send a heartbeat. Use an always-on Render instance when uninterrupted availability is required. The health endpoint returns HTTP 503 while MongoDB is disconnected.
 
 ## Mobile projects
 
@@ -103,7 +102,7 @@ Before a store release, configure and test email verification, image uploads, OA
 
 ### Account settings sessions
 
-Set a long random `ACCOUNT_SESSION_SECRET` on the backend and share it across instances before deployment. Local development can use the generated process secret, which requires signing in again after a backend restart. Profile visits, membership status checks, and password changes use this session.
+Set a long random `ACCOUNT_SESSION_SECRET` on the backend and share it across instances. If it is unset, the app persists a randomly generated signing key in MongoDB and reuses it across restarts. The app renews valid sessions when they have seven days or less remaining, up to 30 days from renewal. Changing the signing key invalidates existing sessions. Users signed in with the old process-only key may need to sign in once after the update.
 
 ### Local integrations
 

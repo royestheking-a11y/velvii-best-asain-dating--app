@@ -11,10 +11,24 @@ const api = axios.create({
     },
 });
 
-// Add interceptor to include token if we had one (simulated auth for now)
-// api.interceptors.request.use((config) => { ... });
+export const accountSessionInvalidEvent = 'velvii-account-session-invalid';
+
+api.interceptors.response.use(response => response, error => {
+    const sessionToken = localStorage.getItem('velvii_account_session');
+    if (sessionToken && error.response?.status === 401 && error.response.data?.code === 'ACCOUNT_SESSION_INVALID'
+        && error.config?.headers?.Authorization === `Bearer ${sessionToken}`) {
+        window.dispatchEvent(new Event(accountSessionInvalidEvent));
+    }
+    return Promise.reject(error);
+});
 
 export const auth = {
+    async restoreSession() {
+        const { data } = await api.get<User & { accountSession: string }>('/auth/session', {
+            ...accountRequest(), timeout: 8000,
+        });
+        return data;
+    },
     login: async (email: string, password: string): Promise<User> => {
         const response = await api.post('/auth/login', { email, password });
         return response.data;
