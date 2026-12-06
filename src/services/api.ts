@@ -182,6 +182,12 @@ export const actions = {
     unlike: async (profileId: string): Promise<void> => {
         await api.delete(`/actions/me/likes/${encodeURIComponent(profileId)}`, accountRequest());
     },
+    decide: async (targetUserId: string, action: 'like' | 'dislike' | 'superlike', operationId: string) => {
+        const response = await api.post<{ match: Match | null; newMatch: boolean }>(
+            '/actions/me/swipe', { targetUserId, action, operationId }, { ...accountRequest(), timeout: 8000 },
+        );
+        return response.data;
+    },
     swipe: async (userId: string, targetUserId: string, action: 'like' | 'dislike' | 'superlike'): Promise<SwipeAction> => {
         const response = await api.post('/actions/swipe', { userId, targetUserId, action });
         // Invalidate relevant caches
@@ -196,7 +202,7 @@ export const actions = {
         return response.data;
     },
     undoLastSwipe: async (userId: string): Promise<any> => {
-        const response = await api.post('/actions/undo', { userId });
+        const response = await api.post('/actions/undo', {}, { ...accountRequest(), timeout: 8000 });
         // Invalidate relevant caches
         localStorage.removeItem(`cache_swipes_${userId}`);
         return response.data;

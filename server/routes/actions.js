@@ -6,6 +6,7 @@ const SwipeAction = require('../models/SwipeAction');
 const Match = require('../models/Match');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
+const { requireAccountSession } = require('../utils/accountSession');
 
 const Report = require('../models/Report');
 const Feedback = require('../models/Feedback');
@@ -67,7 +68,7 @@ router.post('/report', async (req, res) => {
 router.post('/swipe', async (req, res) => {
     try {
         const { userId, targetUserId, action } = req.body;
-        const newSwipe = new SwipeAction({ userId, targetUserId, action });
+        const newSwipe = new SwipeAction({ userId, targetUserId, action: action === 'nope' ? 'dislike' : action });
         await newSwipe.save();
 
         // Increment swipe count for user
@@ -80,9 +81,9 @@ router.post('/swipe', async (req, res) => {
 });
 
 // Undo Last Swipe
-router.post('/undo', async (req, res) => {
+router.post('/undo', requireAccountSession, async (req, res) => {
     try {
-        const { userId } = req.body;
+        const userId = req.accountId;
 
         // 1. Find the last swipe action for this user
         const lastSwipe = await SwipeAction.findOne({ userId }).sort({ createdAt: -1 });
@@ -99,7 +100,7 @@ router.post('/undo', async (req, res) => {
 
         // 4. If it was a LIKE or SUPERLIKE, we must also remove the Like entry
         if (lastSwipe.action === 'like' || lastSwipe.action === 'superlike') {
-            await Like.findOneAndDelete({
+            await Like.deleteMany({
                 fromUserId: userId,
                 toUserId: lastSwipe.targetUserId
             });
@@ -115,111 +116,83 @@ router.post('/undo', async (req, res) => {
     }
 });
 
-// Record a Like (and check for Match)
-router.post('/like', async (req, res) => {
+// Store outgoing likes and reuse the same match when a request is retried.
+async function recordLike(fromUserId, toUserId, type, targetUser) {
+    const like = await Like.findOneAndUpdate({ fromUserId, toUserId }, { $set: { type } }, { upsert: true, new: true });
+    const mutualLike = await Like.exists({ fromUserId: toUserId, toUserId: fromUserId });
+    if (!mutualLike && !targetUser?.isAI) return { like, match: null, newMatch: false };
+    if (targetUser?.isAI && !mutualLike) {
+        await Like.updateOne({ fromUserId: toUserId, toUserId: fromUserId },
+            { $setOnInsert: { type: 'like' } }, { upsert: true });
+    }
+
+    const pair = [fromUserId, toUserId].sort();
+    const existingMatch = await Match.findOne({ $or: [
+        { user1Id: fromUserId, user2Id: toUserId }, { user1Id: toUserId, user2Id: fromUserId },
+    ] });
+    if (existingMatch) return { like, match: existingMatch, newMatch: false };
+
+    const matchId = `match_${pair.join('_')}`;
+    const result = await Match.findOneAndUpdate({ id: matchId }, {
+        $setOnInsert: { user1Id: pair[0], user2Id: pair[1] },
+    }, { upsert: true, new: true, includeResultMetadata: true }).catch(async error => {
+        if (error.code !== 11000) throw error;
+        return { value: await Match.findOne({ id: matchId }), lastErrorObject: { updatedExisting: true } };
+    });
+    const newMatch = !result.lastErrorObject.updatedExisting;
+    if (newMatch) {
+        const notifications = [{
+            userId: fromUserId, type: 'match', title: "It's a Match!",
+            message: `You matched with ${targetUser?.fullName || 'someone'}!`,
+        }];
+        if (targetUser && !targetUser.isAI) notifications.push({
+            userId: toUserId, type: 'match', title: 'New Match!', message: 'You have a new match!',
+        });
+        void Notification.insertMany(notifications).catch(error => console.error('Match notification failed', error.name));
+    }
+    return { like, match: result.value, newMatch };
+}
+
+router.post('/like', async (req, res, next) => {
     try {
         const { fromUserId, toUserId, type } = req.body;
+        const targetUser = mongoose.isValidObjectId(toUserId)
+            ? await User.findById(toUserId).select('isAI fullName') : null;
+        res.json(await recordLike(fromUserId, toUserId, type, targetUser));
+    } catch (error) { next(error); }
+});
 
-        const newLike = new Like({ fromUserId, toUserId, type });
-        await newLike.save();
-
-        // Check for Mutual Like
-        let mutualLike = await Like.findOne({
-            fromUserId: toUserId,
-            toUserId: fromUserId
-        });
-
-        // AI AUTO-MATCH RULE: If target is AI, force a mutual like
-        // Check by _id (standard) or id (custom) - SAFELY
-        let targetUser = null;
-        if (mongoose.Types.ObjectId.isValid(toUserId)) {
-            targetUser = await User.findOne({ _id: toUserId });
+router.post('/me/swipe', requireAccountSession, async (req, res, next) => {
+    try {
+        const userId = req.accountId;
+        const { targetUserId, action, operationId } = req.body;
+        if (typeof targetUserId !== 'string' || !/^[a-f\d]{24}$/i.test(targetUserId)
+            || targetUserId.toLowerCase() === userId || !['like', 'dislike', 'superlike'].includes(action)
+            || typeof operationId !== 'string' || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(operationId)) {
+            return res.status(400).json({ error: 'Invalid swipe.' });
         }
-        if (!targetUser) {
-            // Only try custom 'id' lookup if not found by _id
-            // Note: Schema doesn't define 'id' so this might rely on loose schema or legacy data
-            try {
-                targetUser = await User.findOne({ id: toUserId });
-            } catch (e) { /* ignore */ }
-        }
-        if (targetUser && targetUser.isAI) {
-            const aiLike = new Like({
-                fromUserId: toUserId,
-                toUserId: fromUserId,
-                type: 'like'
-            });
-            await aiLike.save();
-            mutualLike = aiLike;
+        const [target, membership] = await Promise.all([
+            User.findById(targetUserId).select('isAI fullName'),
+            action === 'superlike' ? User.findById(userId).select('isPremium premiumUntil') : null,
+        ]);
+        if (!target) return res.status(404).json({ error: 'This profile is no longer available.' });
+        if (action === 'superlike' && (!membership?.isPremium || (membership.premiumUntil && membership.premiumUntil <= new Date()))) {
+            return res.status(403).json({ error: 'Super Likes require active VIP membership.' });
         }
 
-        let match = null;
-
-        if (mutualLike) {
-            // Check if match already exists to prevent duplicates
-            const existingMatch = await Match.findOne({
-                $or: [
-                    { user1Id: fromUserId, user2Id: toUserId },
-                    { user1Id: toUserId, user2Id: fromUserId }
-                ]
-            });
-
-            if (existingMatch) {
-                // Return existing match
-                return res.json({ like: newLike, match: existingMatch });
-            }
-
-            // Create Match
-            const matchId = `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-            match = new Match({
-                id: matchId, // Explicitly set ID for consistency
-                user1Id: fromUserId, // Real User
-                user2Id: toUserId,   // Target (AI or Real)
-                unreadCount1: 0,
-                unreadCount2: 0,
-                createdAt: new Date()
-            });
-
-            // NOTE: AI users no longer send auto-greeting on match.
-            // They will only respond when the user messages them first.
-            // This makes the experience more realistic.
-
-            await match.save();
-
-            // Create Notifications
-            const notif1 = new Notification({
-                userId: fromUserId,
-                type: 'match',
-                title: 'It\'s a Match! 💖',
-                message: `You matched with ${targetUser ? targetUser.fullName : 'someone'}!`,
-                isRead: false
-            });
-
-            // Only send notification to real user (not AI)
-            const notifPromises = [notif1.save()];
-
-            if (targetUser && !targetUser.isAI) {
-                const notif2 = new Notification({
-                    userId: toUserId,
-                    type: 'match',
-                    title: 'New Match!',
-                    message: 'You have a new match!',
-                    isRead: false
-                });
-                notifPromises.push(notif2.save());
-            }
-
-            await Promise.all(notifPromises);
+        const result = action === 'dislike' ? { match: null, newMatch: false }
+            : await recordLike(userId, target.id, action, target);
+        const history = await SwipeAction.updateOne({ _id: operationId.replace(/-/g, '').slice(0, 24), userId }, {
+            $setOnInsert: { userId, targetUserId: target.id, action, createdAt: new Date(), updatedAt: new Date() },
+        }, { upsert: true, timestamps: false, setDefaultsOnInsert: false });
+        if (history.upsertedCount) {
+            await User.updateOne({ _id: userId }, { $inc: { swipeCount: 1 } });
         }
-
-        res.json({ like: newLike, match });
-    } catch (error) {
-        console.error("Like Error", error);
-        res.status(500).json({ error: 'Error recording like' });
-    }
+        res.json({ match: result.match, newMatch: result.newMatch });
+    } catch (error) { next(error); }
 });
 
 // Get Likes for a user (People who liked them)
-const { requireAccountSession } = require('../utils/accountSession');
 router.delete('/me/likes/:profileId', requireAccountSession, async (req, res, next) => {
     try {
         const fromUserId = req.accountId;

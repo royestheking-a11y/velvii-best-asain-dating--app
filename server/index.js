@@ -43,18 +43,21 @@ if (publicVapidKey && privateVapidKey) {
 // MongoDB Connection
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/velvii';
 
-mongoose.connect(MONGO_URI)
-    .then(async () => {
-        console.log("✅ MongoDB Connected");
-        try {
-            const User = require('./models/User');
-            const count = await User.countDocuments({});
-            console.log(`[STARTUP] Found ${count} users in the database.`);
-        } catch (e) {
-            console.error("[STARTUP] Failed to count users:", e);
-        }
-    })
-    .catch(err => console.error("❌ MongoDB Connection Error:", err));
+async function connectDatabase() {
+    try {
+        await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+        console.log('✅ MongoDB Connected');
+    } catch (error) {
+        console.error('MongoDB connection failed. Retrying in 10 seconds.', error.name, error.code ?? '');
+        setTimeout(connectDatabase, 10000).unref();
+    }
+}
+void connectDatabase();
+
+app.use(['/api/users', '/api/matches', '/api/actions', '/api/messages'], (req, res, next) => {
+    if (mongoose.connection.readyState === 1) return next();
+    res.set('Retry-After', '10').status(503).json({ error: 'Velvii is reconnecting. Please try again shortly.' });
+});
 
 // Routes
 app.use('/api/auth', require('./routes/auth'));

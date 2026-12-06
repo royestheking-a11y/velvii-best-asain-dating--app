@@ -21,11 +21,13 @@ export const SwipePage: React.FC = () => {
   const { socket } = useSocket();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [matchState, setMatchState] = useState<{ id: string; user: User } | null>(null);
   const [swipeDirection, setSwipeDirection] = useState<'like' | 'dislike' | 'superlike' | null>(null);
   const [decisionPending, setDecisionPending] = useState(false);
   const decisionLock = useRef(false);
+  const pendingOperation = useRef<{ userId: string; targetUserId: string; action: string; id: string } | null>(null);
   const latestLoad = useRef(0);
   const [expandedDistance, setExpandedDistance] = useState(false);
 
@@ -87,6 +89,7 @@ export const SwipePage: React.FC = () => {
 
     const request = ++latestLoad.current;
     setIsLoading(true);
+    setLoadError(false);
 
     try {
       const allUsers = await usersApi.getDiscovery(currentUser.id);
@@ -128,7 +131,7 @@ export const SwipePage: React.FC = () => {
       if (request !== latestLoad.current) return;
       setUsers([]);
       setExpandedDistance(false);
-      toast.error(error.response?.data?.error || "Could not load profiles");
+      setLoadError(true);
     } finally {
       if (request === latestLoad.current) setIsLoading(false);
     }
@@ -151,57 +154,43 @@ export const SwipePage: React.FC = () => {
     setSwipeDirection(action);
     const targetUser = users[currentIndex];
 
-    const nextIndex = currentIndex + 1;
-    let matchCreated = false;
+    const previous = pendingOperation.current;
+    const operation = previous?.userId === currentUser.id && previous.targetUserId === targetUser.id && previous.action === action
+      ? previous : { userId: currentUser.id, targetUserId: targetUser.id, action, id: crypto.randomUUID() };
+    pendingOperation.current = operation;
+    const deckVersion = latestLoad.current;
+    setCurrentIndex(currentIndex + 1);
 
     try {
-      // 1. Record Swipe Action
-      await actionsApi.swipe(currentUser.id, targetUser.id, action);
+      const { match, newMatch } = await actionsApi.decide(targetUser.id, action, operation.id);
+      pendingOperation.current = null;
+      if (deckVersion === latestLoad.current) setLastSwipeAction(match ? null : action);
 
-      // 2. If Like/Superlike, record Like and check Match
-      if (action === 'like' || action === 'superlike') {
-        const { match } = await actionsApi.like(currentUser.id, targetUser.id, action);
-
-        if (match) {
-          matchCreated = true;
-          window.dispatchEvent(new Event('velvii-match-updated'));
-          // Match Found!
-          // Notify via socket
-          if (socket) {
-            socket.emit('send-notification', {
-              to: targetUser.id,
-              notification: {
-                type: 'match',
-                title: "It's a Match! 💖",
-                message: `You and ${currentUser.fullName} liked each other!`,
-                matchId: match.id
-              }
-            });
-          }
-
-          // Show Modal
-          setTimeout(() => {
-            setMatchState({ id: match.id, user: targetUser });
-          }, 400);
+      if (match) {
+        window.dispatchEvent(new Event('velvii-match-updated'));
+        if (newMatch) {
+          socket?.emit('send-notification', {
+            to: targetUser.id,
+            notification: {
+              type: 'match',
+              title: "It's a Match!",
+              message: `You and ${currentUser.fullName} liked each other!`,
+              matchId: match.id
+            }
+          });
         }
+        setMatchState({ id: match.id, user: targetUser });
       }
-
     } catch (error) {
-      console.error("Swipe Action Failed", error);
-      toast.error("Couldn’t save that swipe. Try again.");
-      setSwipeDirection(null);
+      if (deckVersion === latestLoad.current) {
+        setCurrentIndex(currentIndex);
+        setSwipeDirection(null);
+      }
+      toast.error(error.response?.data?.error || 'Couldn’t save that swipe. Try again.');
+    } finally {
       setDecisionPending(false);
       decisionLock.current = false;
-      return;
     }
-
-    // Move to next card
-    setTimeout(() => {
-      setCurrentIndex(nextIndex);
-      setLastSwipeAction(matchCreated ? null : action);
-      setDecisionPending(false);
-      decisionLock.current = false;
-    }, 200);
   };
 
   const handleUndo = async () => {
@@ -270,7 +259,7 @@ export const SwipePage: React.FC = () => {
       y: direction === 'superlike' ? -800 : 0,
       rotate: direction === 'dislike' ? -20 : direction === 'like' ? 20 : 0,
       opacity: 0,
-      transition: { duration: 0.4, ease: "easeIn" as const }
+      transition: { duration: 0.22, ease: "easeIn" as const }
     })
   };
 
@@ -281,7 +270,7 @@ export const SwipePage: React.FC = () => {
         <h1 className="swipe-title">Discover</h1>
         {currentUser.location?.city && <span className="swipe-location"><MapPin size={15} />{currentUser.location.city}</span>}
         <Link className="vip-chip" to="/app/premium"><Crown size={16} /> VIP</Link>
-        <button className="swipe-filter" aria-label="Discovery filters" onClick={() => setShowFilters(true)}>
+        <button className="swipe-filter" aria-label="Discovery filters" disabled={decisionPending} onClick={() => setShowFilters(true)}>
           <SlidersHorizontal size={21} />{filters.verifiedOnly && <span className="swipe-filter-dot" />}
         </button>
       </header>
@@ -301,6 +290,12 @@ export const SwipePage: React.FC = () => {
                 </div>
               </div>
             </div>
+          ) : loadError ? (
+            <section className="velvii-empty" role="status">
+              <h2>Couldn’t load Discover</h2>
+              <p>Check your connection and try again.</p>
+              <button className="velvii-primary" onClick={loadUsers}>Try again</button>
+            </section>
           ) : hasMore ? (
             <div className="velvii-deck">
               <AnimatePresence custom={{ direction: swipeDirection }}>
@@ -340,9 +335,9 @@ export const SwipePage: React.FC = () => {
               <span className="velvii-empty-icon"><Heart size={26} /></span>
               <h2>You’re all caught up</h2>
               <p>Try adjusting your preferences to see more people.</p>
-              <button className="velvii-primary" onClick={() => setShowFilters(true)}>Edit preferences</button>
+              <button className="velvii-primary" disabled={decisionPending} onClick={() => setShowFilters(true)}>Edit preferences</button>
               {lastSwipeAction && <button className="velvii-text-button" disabled={decisionPending} onClick={handleUndo}>Undo last swipe</button>}
-              <button className="velvii-text-button" onClick={loadUsers}>Refresh profiles</button>
+              <button className="velvii-text-button" disabled={decisionPending} onClick={loadUsers}>Refresh profiles</button>
             </section>
           )}
         </div>
@@ -351,7 +346,6 @@ export const SwipePage: React.FC = () => {
 
       </div>
       {expandedDistance && !isLoading && hasMore && <p role="status" className="smart-filter-expanded">Showing profiles up to 200 km away.</p>}
-      {hasMore && <p className="swipe-shortcuts" aria-hidden="true"><kbd>←</kbd> Pass <kbd>→</kbd> Like</p>}
 
       {/* Match Modal */}
       <AnimatePresence>

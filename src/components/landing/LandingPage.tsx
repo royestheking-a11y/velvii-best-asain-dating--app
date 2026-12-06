@@ -32,7 +32,7 @@ export function LandingPage() {
       <div className="dating-welcome-stack" aria-hidden="true">
         <div className="dating-welcome-back" />
         <div className="dating-welcome-card">
-          <img src="/velvii-demo-maya.jpg" alt="" />
+          <img src="/velvii-demo-maya.jpg" alt="" fetchPriority="high" />
           <div><strong>Maya, 27</strong><span><MapPin size={15} /> Dhaka</span></div>
         </div>
         <span className="dating-welcome-pass"><X size={23} /></span>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BadgeCheck, ChevronUp, Crown, Heart, MapPin, RotateCcw, Star, X } from 'lucide-react';
-import { motion, useMotionValue, useTransform } from 'motion/react';
+import { motion, useIsPresent, useMotionValue, useTransform } from 'motion/react';
 import type { User } from '@/types';
 import { calculateAge, calculateDistance, getZodiacSign } from '@/utils/helpers';
 import { ProfileDetailModal } from './ProfileDetailModal';
@@ -37,10 +37,11 @@ export function UserCard({
     const photos = user.settings?.privacy?.privatePhotos ? user.photos.slice(0, 1) : user.photos;
     const photo = photos[photoIndex];
     const allowDistance = distance !== undefined && user.settings?.privacy?.showDistance !== false;
-    const locked = !active || pending;
+    const isPresent = useIsPresent();
+    const locked = !active || !isPresent || pending;
 
     return (
-        <div className="swipe-card-layout" data-swipe-profile-open={showProfile ? "" : undefined}>
+        <div className="swipe-card-layout" data-swipe-profile-open={showProfile ? "" : undefined} aria-hidden={!isPresent || undefined}>
             <motion.article
                 className="swipe-portrait"
                 aria-label={`${firstName}’s profile`}
@@ -54,7 +55,7 @@ export function UserCard({
                     else if (offset.x < -85 || (offset.x < -22 && velocity.x < -500)) onDislike();
                 }}
             >
-                {photo ? <img className="swipe-photo" src={photo} alt={user.fullName} draggable={false} />
+                {photo ? <img className="swipe-photo" src={photo} alt={user.fullName} decoding="async" fetchPriority={active ? "high" : "low"} draggable={false} />
                     : <span className="swipe-photo-fallback" aria-hidden="true">{firstName.charAt(0)}</span>}
                 <div className="swipe-photo-shade" />
                 {photos.length > 1 && active && (

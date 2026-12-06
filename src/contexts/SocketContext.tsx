@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { io, Socket } from 'socket.io-client';
-import Peer from 'simple-peer';
+import type Peer from 'simple-peer';
 import { useAuth } from './AuthContext';
 import { CallModal } from '@/components/calling/CallModal';
 import { toast } from 'sonner';
@@ -629,11 +629,24 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         }
     };
 
+    const loadPeer = async () => {
+        try {
+            return (await import('simple-peer')).default;
+        } catch {
+            setCallStatus('idle');
+            stopRingtone();
+            toast.error('Couldn’t load calling. Please try again.');
+            return null;
+        }
+    };
+
     // 1. Start Actual Call (Outgoing)
     const startActualCall = async (userId: string, isVideoMode: boolean) => {
         setCallStatus('outgoing');
         playRingtone('outgoing'); // Play Ringback
 
+        const Peer = await loadPeer();
+        if (!Peer) return;
         const currentStream = await getMedia(isVideoMode);
         if (!currentStream || !socket) return;
 
@@ -689,6 +702,8 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         stopRingtone(); // Stop Incoming Ring
         // Removed playSound('connect') per user request for silence
 
+        const Peer = await loadPeer();
+        if (!Peer) return;
         const currentStream = await getMedia(isVideoCall);
         if (!currentStream || !socket) return;
         setCallAccepted(true);

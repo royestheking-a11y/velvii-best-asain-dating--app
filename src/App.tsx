@@ -1,128 +1,58 @@
-import React, { useState, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { Toaster } from 'sonner';
-import { Routes, Route, Navigate, Outlet, useMatch } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { SocketProvider, useSocket } from './contexts/SocketContext';
+import { Capacitor } from '@capacitor/core';
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext';
 import { LandingPage } from './components/landing/LandingPage';
-import { LoginPage } from './components/auth/LoginPage';
-import { SignupPage } from './components/auth/SignupPage';
-import { ForgotPasswordPage } from './components/auth/ForgotPasswordPage';
-import { RegistrationFlow } from './components/auth/RegistrationFlow';
-import { ProfileSetup } from './components/auth/ProfileSetup';
-import OnboardingPage from './components/auth/OnboardingPage';
-import { SwipePage } from './components/swipe/SwipePage';
-import { SwipePreview } from './components/swipe/SwipePreview';
-import { MessagesPage } from './components/messages/MessagesPage';
-import { ChatPage } from './components/chat/ChatPage';
-import { ProfilePage } from './components/profile/ProfilePage';
-import { PremiumPage } from './components/premium/PremiumPage';
-import { AdminDashboard } from './components/admin/AdminDashboard';
-import { SettingsPage } from './components/settings/SettingsPage';
-import { WhoLikesMePage } from './components/profile/WhoLikesMePage';
-import { BottomNav } from './components/layout/BottomNav';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { AdminRoute } from './components/layout/AdminRoute';
-import { matches as matchesApi } from './services/api';
-import { SplashScreen } from './components/layout/SplashScreen';
 import { ReloadPrompt } from './components/pwa/ReloadPrompt';
 import { SEO } from './components/SEO';
 
-// Wrapper for main app pages to include BottomNav
-const MainLayout = () => {
-    const { currentUser } = useAuth();
-    const [matchCount, setMatchCount] = useState(0);
-    const { socket } = useSocket();
-    const discovery = useMatch('/app');
-    const chat = useMatch('/app/chat/:id');
-    const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
+import { RouteLoading } from './components/layout/RouteLoading';
 
-    useEffect(() => {
-        const query = window.matchMedia('(min-width: 900px)');
-        const update = () => setWide(query.matches);
-        query.addEventListener('change', update);
-        return () => query.removeEventListener('change', update);
-    }, []);
+const MainLayout = lazy(() => import('./components/layout/MainLayout'));
+const AuthenticatedSession = lazy(() => import('./components/layout/AuthenticatedSession'));
 
-    useEffect(() => {
-        if (!currentUser) return;
-        updateMatchCount();
-        window.addEventListener('velvii-match-updated', updateMatchCount);
-        return () => window.removeEventListener('velvii-match-updated', updateMatchCount);
-    }, [currentUser]);
-
-    useEffect(() => {
-        if (socket) {
-            const handleUpdate = () => updateMatchCount();
-            socket.on('receive-message', handleUpdate);
-            const handleNotification = ({ type }: { type?: string } = {}) => {
-                if (type === 'match') handleUpdate();
-            };
-            socket.on('receive-notification', handleNotification);
-            return () => {
-                socket.off('receive-message', handleUpdate);
-                socket.off('receive-notification', handleNotification);
-            };
-        }
-    }, [socket, currentUser]);
-
-    const updateMatchCount = async () => {
-        if (!currentUser) return;
-        try {
-            const matchesData: any[] = await matchesApi.getAll(currentUser.id);
-            const validMatches = matchesData.filter(m => m.user);
-            setMatchCount(validMatches.length);
-        } catch (e) {
-            console.error("Failed to fetch match count", e);
-        }
-    };
-
-    return (
-        <div className="velvii-shell">
-            <main className="velvii-workspace">
-                <Outlet />
-            </main>
-            <BottomNav matchCount={matchCount} rail={wide && (discovery || chat) ? <MessagesPage compact /> : undefined} />
-        </div>
-    );
-};
-
-
+const LoginPage = lazy(() => import('./components/auth/LoginPage').then(module => ({ default: module.LoginPage })));
+const SignupPage = lazy(() => import('./components/auth/SignupPage').then(module => ({ default: module.SignupPage })));
+const ForgotPasswordPage = lazy(() => import('./components/auth/ForgotPasswordPage').then(module => ({ default: module.ForgotPasswordPage })));
+const RegistrationFlow = lazy(() => import('./components/auth/RegistrationFlow').then(module => ({ default: module.RegistrationFlow })));
+const ProfileSetup = lazy(() => import('./components/auth/ProfileSetup').then(module => ({ default: module.ProfileSetup })));
+const OnboardingPage = lazy(() => import('./components/auth/OnboardingPage'));
+const SwipePage = lazy(() => import('./components/swipe/SwipePage').then(module => ({ default: module.SwipePage })));
+const SwipePreview = lazy(() => import('./components/swipe/SwipePreview').then(module => ({ default: module.SwipePreview })));
+const MessagesPage = lazy(() => import('./components/messages/MessagesPage').then(module => ({ default: module.MessagesPage })));
+const ChatPage = lazy(() => import('./components/chat/ChatPage').then(module => ({ default: module.ChatPage })));
+const ProfilePage = lazy(() => import('./components/profile/ProfilePage').then(module => ({ default: module.ProfilePage })));
+const PremiumPage = lazy(() => import('./components/premium/PremiumPage').then(module => ({ default: module.PremiumPage })));
+const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard').then(module => ({ default: module.AdminDashboard })));
+const SettingsPage = lazy(() => import('./components/settings/SettingsPage').then(module => ({ default: module.SettingsPage })));
+const WhoLikesMePage = lazy(() => import('./components/profile/WhoLikesMePage').then(module => ({ default: module.WhoLikesMePage })));
 
 export default function App() {
-    // Check if splash has been shown in this session
-    const [isLoading, setIsLoading] = useState(() => {
-        return !sessionStorage.getItem('splash_shown');
-    });
-
-    if (isLoading) {
-        return <SplashScreen onComplete={() => {
-            setIsLoading(false);
-            sessionStorage.setItem('splash_shown', 'true');
-        }} />;
-    }
-
     return (
         <AuthProvider>
-            <SocketProvider>
-                <SEO />
-                <ReloadPrompt />
-                <Toaster
-                    position="top-center"
-                    richColors
-                    toastOptions={{
-                        style: {
-                            background: 'white',
-                            border: '1px solid #fed7aa',
-                            color: '#c2410c',
-                        },
-                        classNames: {
-                            success: '!bg-orange-50 !text-orange-600 !border-orange-200',
-                            error: '!bg-red-50 !text-red-600 !border-red-200',
-                            info: '!bg-blue-50 !text-blue-600 !border-blue-200',
-                            warning: '!bg-yellow-50 !text-yellow-600 !border-yellow-200',
-                        },
-                    }}
-                />
+            <SEO />
+            {!Capacitor.isNativePlatform() && <ReloadPrompt />}
+            <Toaster
+                position="top-center"
+                richColors
+                toastOptions={{
+                    style: {
+                        background: 'white',
+                        border: '1px solid #fed7aa',
+                        color: '#c2410c',
+                    },
+                    classNames: {
+                        success: '!bg-orange-50 !text-orange-600 !border-orange-200',
+                        error: '!bg-red-50 !text-red-600 !border-red-200',
+                        info: '!bg-blue-50 !text-blue-600 !border-blue-200',
+                        warning: '!bg-yellow-50 !text-yellow-600 !border-yellow-200',
+                    },
+                }}
+            />
+            <Suspense fallback={<RouteLoading />}>
                 <Routes>
                     {/* Public Routes */}
                     <Route path="/" element={<LandingPage />} />
@@ -139,18 +69,20 @@ export default function App() {
 
                     {/* Protected Main App Routes */}
                     <Route path="/app" element={<ProtectedRoute />}>
-                        {/* Main Layout Routes (With Bottom Nav) */}
-                        <Route element={<MainLayout />}>
-                            <Route index element={<SwipePage />} />
-                            <Route path="matches" element={<MessagesPage />} />
-                            <Route path="profile" element={<ProfilePage />} />
-                            <Route path="chat/:id" element={<ChatPage />} />
-                        </Route>
+                        <Route element={<AuthenticatedSession />}>
+                            {/* Main Layout Routes (With Bottom Nav) */}
+                            <Route element={<MainLayout />}>
+                                <Route index element={<SwipePage />} />
+                                <Route path="matches" element={<MessagesPage />} />
+                                <Route path="profile" element={<ProfilePage />} />
+                                <Route path="chat/:id" element={<ChatPage />} />
+                            </Route>
 
-                        {/* Full Screen Routes */}
-                        <Route path="settings" element={<SettingsPage />} />
-                        <Route path="premium" element={<PremiumPage />} />
-                        <Route path="likes" element={<WhoLikesMePage />} />
+                            {/* Full Screen Routes */}
+                            <Route path="settings" element={<SettingsPage />} />
+                            <Route path="premium" element={<PremiumPage />} />
+                            <Route path="likes" element={<WhoLikesMePage />} />
+                        </Route>
                     </Route>
 
                     {/* Admin Routes */}
@@ -161,10 +93,7 @@ export default function App() {
                     {/* Catch all */}
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
-            </SocketProvider>
+            </Suspense>
         </AuthProvider>
     );
 }
-
-// Wrappers to handle navigate/close props that might be used inside components
-// or to adapt them to Route elements

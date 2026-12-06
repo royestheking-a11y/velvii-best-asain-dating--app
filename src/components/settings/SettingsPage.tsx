@@ -21,6 +21,7 @@ import { FeedbackPage } from './FeedbackPage';
 import { SwitchAccountPage } from './SwitchAccountPage';
 import { LocationSettingsPage } from './LocationSettingsPage';
 import { LookingForPage } from './LookingForPage';
+import { InstallVelvii } from './InstallVelvii';
 
 import { useNavigate } from 'react-router-dom';
 
@@ -529,6 +530,8 @@ export const SettingsPage: React.FC = () => {
         >
           SWITCH ACCOUNT
         </button>
+
+        <InstallVelvii />
 
         <AlertDialog.Root>
           <AlertDialog.Trigger asChild>

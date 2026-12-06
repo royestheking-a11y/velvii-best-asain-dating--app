@@ -20,7 +20,8 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'velvii-welcome.jpg', 'velvii-demo-maya.jpg', 'velvii-demo-avi.jpg', 'favicon.svg', 'favicon-96x96.png'],
+      injectManifest: { globIgnores: ['**/AdminDashboard-*.js', '**/calling-engine-*.js'] },
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'velvii-welcome.jpg', 'velvii-demo-maya.jpg', 'velvii-demo-avi.jpg', 'favicon-96x96.png'],
       manifest: {
         id: '/',
         scope: '/',
@@ -99,6 +100,14 @@ export default defineConfig({
   build: {
     target: 'esnext',
     outDir: 'dist',
+    rollupOptions: {
+      output: {
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (id.includes('/node_modules/simple-peer/')) return 'calling-engine';
+        },
+      },
+    },
   },
   server: {
     port: 3000,

@@ -130,7 +130,6 @@
 .swipe-action--pass { color: #b12c47; background: #fff2f0; border-color: #ffe0e2; }
 .swipe-action--pass svg, .swipe-action--like svg { width: 27px; height: 27px; }
 .swipe-action--undo { color: #83530e; }
-.swipe-shortcuts { display: none; }
 .velvii-nav .velvii-tabs { gap: 3px; }
 .velvii-tab.is-active { font-weight: 750; }
 .velvii-inbox-rail { flex: 1; min-height: 0; overflow: hidden; display: none; }
@@ -208,8 +207,6 @@
   .velvii-deck { width: min(100%, 440px, calc((100dvh - 150px) * .75)); }
   .swipe-preview .velvii-deck { width: min(100%, 440px, calc((100dvh - 150px) * .75)); }
   .swipe-header { padding-inline: 24px; }
-  .swipe-shortcuts { display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--velvii-muted); font-size: 12px; padding-bottom: 10px; }
-  .swipe-shortcuts kbd { border: 1px solid var(--velvii-line); border-radius: 5px; padding-inline: 5px; background: white; }
 }
 @media (min-width: 900px) {
   .velvii-nav { width: clamp(265px, 29vw, 365px); padding: 21px 0 0; }
@@ -515,8 +512,10 @@ label.velvii-signup-consent { display: flex; align-items: center; gap: 10px; min
 .profile-service.profile-likes-card .profile-service-icon { background: #ffd1bd; color: #982f2d; }
 .profile-service.profile-likes-card small, .profile-service.profile-likes-card > svg { color: #783930; }
 
-.google-signin { display: flex; align-items: center; justify-content: center; min-height: 44px; width: min(100%, 400px); margin-inline: auto; }
-.google-signin-disabled { min-height: 32px; width: 100%; color: #715e62; background: #fff; border: 1px solid #e7d6d3; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: .65; }
+.google-signin { display: grid; place-items: center; width: 100%; height: 44px; overflow: hidden; border: 1px solid #e2d4d2; border-radius: 13px; background: #fff; box-shadow: 0 2px 5px #39202914; }
+.google-signin:focus-within { outline: 2px solid #b64942; outline-offset: 3px; }
+.google-signin-control { display: grid; place-items: center; }
+.google-signin-disabled { width: 100%; height: 100%; background: #fff; color: #756366; font-size: 15px; font-weight: 600; }
 
 .onboarding-form fieldset { margin: 14px 0; padding: 0; border: 0; min-width: 0; }
 .onboarding-form legend, .onboarding-form .onboarding-label { font-size: 14px; font-weight: 750; }
@@ -580,3 +579,5 @@ label.velvii-signup-consent { display: flex; align-items: center; gap: 10px; min
 .matches-placeholder-row > div { width: min(66%, 280px); }
 .matches-placeholder-row > div span { display: block; height: 13px; margin: 8px 0; border-radius: 5px; }
 .matches-placeholder-row > div span:first-child { width: 60%; }
+
+.velvii-route-loading { display: grid; place-items: center; min-height: min(45dvh, 320px); color: var(--velvii-muted); }
