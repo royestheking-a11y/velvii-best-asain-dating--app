@@ -8,6 +8,7 @@ import { useSocket } from '@/contexts/SocketContext';
 import { users as usersApi, actions as actionsApi } from '@/services/api';
 import { calculateAge, calculateDistance } from '@/utils/helpers';
 import { UserCard } from './UserCard';
+import { VelviiWordmark } from '../layout/VelviiWordmark';
 import { MatchModal } from './MatchModal';
 import { toast } from 'sonner';
 import { DiscoveryFilterModal, type FilterState } from './DiscoveryFilterModal';
@@ -268,7 +269,7 @@ export const SwipePage: React.FC = () => {
   return (
     <div className="velvii-discover">
       <header className="swipe-header">
-        <div className="swipe-brand"><Heart size={23} fill="currentColor" /> velvii</div>
+        <VelviiWordmark className="swipe-brand" to="/app" />
         <h1 className="swipe-title">Discover</h1>
         {currentUser.location?.city && <span className="swipe-location"><MapPin size={15} />{currentUser.location.city}</span>}
         <Link className="vip-chip" to="/app/premium"><Crown size={16} /> VIP</Link>

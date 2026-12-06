@@ -80,7 +80,7 @@
 
 
 
-.swipe-brand { display: inline-flex; align-items: center; gap: 7px; color: var(--velvii-accent); font-size: 29px; line-height: 1; font-weight: 850; letter-spacing: -.075em; white-space: nowrap; }
+.swipe-header .swipe-brand { flex: none; color: #301e24; }
 .swipe-header { flex: none; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 16px; background: #fff; border-bottom: 1px solid var(--velvii-line); }
 .swipe-location { display: flex; align-items: center; gap: 4px; margin-left: auto; color: var(--velvii-muted); font-size: 12px; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .swipe-location svg { flex: none; }
