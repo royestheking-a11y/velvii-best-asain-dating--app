@@ -69,14 +69,7 @@ const smartFetch = async <T>(key: string, fetchFn: () => Promise<T>, ttl = 5 * 6
 export const users = {
     getAll: async (): Promise<User[]> => {
         // Use smart caching for feed
-        return smartFetch('users_feed', async () => {
-            const response = await api.get('/users');
-            return response.data;
-        });
-    },
-    getRecentVisitors: async (): Promise<User[]> => {
-        // Uncached fetch for "Who Sees Me" simulation
-        const response = await api.get('/users?limit=20'); // Fetch enough for simulation
+        const response = await api.get('/users/me/discovery', accountRequest());
         return response.data;
     },
     getById: async (id: string): Promise<User> => {
@@ -104,16 +97,13 @@ export const users = {
         return response.data;
     },
     verify: async (data: { userId: string, selfieUrl: string }): Promise<any> => {
-        const response = await api.post('/users/verify', data);
+        const response = await api.post('/users/verify', data, accountRequest());
         localStorage.removeItem(`cache_verification_${data.userId}`); // Invalidate cache on new submission
         return response.data;
     },
     getVerificationStatus: async (userId: string): Promise<any> => {
-        // Smart cache with 5 minute TTL
-        return smartFetch(`verification_${userId}`, async () => {
-            const response = await api.get(`/users/${userId}/verification`);
-            return response.data;
-        }, 5 * 60 * 1000);
+        const response = await api.get(`/users/${userId}/verification`, accountRequest());
+        return response.data;
     },
     acceptCallPermission: async (userId: string, targetUserId: string): Promise<any> => {
         const response = await api.post('/users/call-permission/accept', { userId, targetUserId });
@@ -174,6 +164,9 @@ export const messages = {
 };
 
 export const actions = {
+    unlike: async (profileId: string): Promise<void> => {
+        await api.delete(`/actions/me/likes/${encodeURIComponent(profileId)}`, accountRequest());
+    },
     swipe: async (userId: string, targetUserId: string, action: 'like' | 'dislike' | 'superlike'): Promise<SwipeAction> => {
         const response = await api.post('/actions/swipe', { userId, targetUserId, action });
         // Invalidate relevant caches
@@ -194,7 +187,7 @@ export const actions = {
         return response.data;
     },
     getLikes: async (userId: string): Promise<any[]> => {
-        const response = await api.get(`/actions/likes/${userId}`);
+        const response = await api.get(`/actions/likes/${userId}`, accountRequest());
         return response.data;
     },
     getSwipes: async (userId: string): Promise<any[]> => {
@@ -321,3 +314,26 @@ export const upload = {
 };
 
 export default api;
+
+
+const accountRequest = () => ({
+    headers: { Authorization: `Bearer ${localStorage.getItem('velvii_account_session') ?? ''}` }
+});
+
+export const account = {
+    async recordProfileVisit(profileId: string) {
+        await api.post(`/users/profile-visits/${encodeURIComponent(profileId)}`, {}, accountRequest());
+    },
+    async profileVisits() {
+        const response = await api.get<{ count: number; visits: Array<{ timestamp: string; user?: Pick<User, 'id' | 'fullName' | 'photos' | 'age' | 'location'> }> }>('/users/me/profile-visits', accountRequest());
+        return response.data;
+    },
+    async subscription() {
+        const response = await api.get<{ active: boolean }>('/users/me/subscription', accountRequest());
+        return response.data;
+    },
+    async changePassword(currentPassword: string, newPassword: string) {
+        const response = await api.put<{ passwordLastChanged: string }>('/users/me/password', { currentPassword, newPassword }, accountRequest());
+        return response.data;
+    }
+};

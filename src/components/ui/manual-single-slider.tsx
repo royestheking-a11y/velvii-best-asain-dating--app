@@ -6,6 +6,7 @@ interface ManualSingleSliderProps {
     max: number;
     onChange: (value: number) => void;
     className?: string;
+    label?: string;
 }
 
 export const ManualSingleSlider: React.FC<ManualSingleSliderProps> = ({
@@ -13,7 +14,8 @@ export const ManualSingleSlider: React.FC<ManualSingleSliderProps> = ({
     min,
     max,
     onChange,
-    className = ''
+    className = '',
+    label
 }) => {
     const percentage = ((value - min) / (max - min)) * 100;
 
@@ -31,6 +33,7 @@ export const ManualSingleSlider: React.FC<ManualSingleSliderProps> = ({
             {/* Slider Input (Invisible but controls interaction) */}
             <input
                 type="range"
+                aria-label={label}
                 min={min}
                 max={max}
                 value={value}

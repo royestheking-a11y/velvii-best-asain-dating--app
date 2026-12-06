@@ -1,3 +1,4 @@
+import { calculateAge } from '@/utils/helpers';
 import React, { useState } from 'react';
 import { ChevronLeft, Save } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,7 +17,7 @@ export const PersonalInfoPage: React.FC<PersonalInfoPageProps> = ({ onClose }) =
 
   if (!currentUser) return null;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!fullName.trim()) {
       toast.error('Please enter your name');
       return;
@@ -28,28 +29,19 @@ export const PersonalInfoPage: React.FC<PersonalInfoPageProps> = ({ onClose }) =
     }
 
     // Calculate age
-    const age = new Date().getFullYear() - new Date(dateOfBirth).getFullYear();
-    if (age < 18) {
+    const age = calculateAge(dateOfBirth);
+    if (!Number.isFinite(age) || age < 18) {
       toast.error('You must be at least 18 years old');
       return;
     }
 
-    // Update user
-    updateUser(currentUser.id, {
-      fullName,
-      dateOfBirth,
-      gender,
-    });
-
-    updateCurrentUser({
-      ...currentUser,
-      fullName,
-      dateOfBirth,
-      gender,
-    });
-
-    toast.success('Personal information updated!');
-    onClose();
+    try {
+      await updateCurrentUser({ fullName: fullName.trim(), dateOfBirth, age, gender });
+      toast.success('Personal information updated!');
+      onClose();
+    } catch {
+      toast.error('Could not save your personal information.');
+    }
   };
 
   return (

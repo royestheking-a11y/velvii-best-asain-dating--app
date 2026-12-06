@@ -53,20 +53,19 @@ export const ILikePage: React.FC<ILikePageProps> = ({ onClose }) => {
   };
 
   const handleUnlike = async (userId: string) => {
-    // Unlike Logic: usually delete swipe action
-    // Backend doesn't support 'delete swipe' yet via specific route, 
-    // but we can simulate it by hiding from list or adding 'dislike' which might overwrite?
-    // For now, just remove from UI to satisfy user request.
-    // In real app, we would call `api.actions.undo(userId)` or similar.
-
-    setLikedUsers(prev => prev.filter(item => item.user.id !== userId));
-    toast.success('Removed from your likes');
+    try {
+      await apiActions.unlike(userId);
+      setLikedUsers(prev => prev.filter(item => item.user.id !== userId));
+      toast.success('Removed from your likes');
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Could not remove this like.');
+    }
   };
 
   if (!currentUser) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-50 overflow-y-auto">
+    <div className="profile-service-screen velvii-detail-screen fixed inset-0 z-50 overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
         <button

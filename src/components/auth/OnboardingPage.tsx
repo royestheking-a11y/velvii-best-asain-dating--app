@@ -161,8 +161,9 @@ const OnboardingPage = () => {
     }: { selected: boolean; onClick: () => void; icon: any; label: string }) => (
         <button
             onClick={onClick}
+            aria-pressed={selected}
             className={cn(
-                "flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all duration-200 w-full aspect-square",
+                "flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all duration-200 w-full",
                 selected
                     ? "border-[#FF6B6B] bg-red-50 text-[#FF6B6B]"
                     : "border-gray-100 bg-gray-50 text-gray-400 hover:border-[#FF6B6B]/30 hover:bg-red-50/30"
@@ -174,7 +175,7 @@ const OnboardingPage = () => {
     );
 
     return (
-        <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
+        <div className="velvii-auth-screen bg-white flex flex-col items-center justify-center p-6 relative overflow-hidden">
             {/* Background elements */}
             <div className="absolute top-0 left-0 w-full h-64 bg-gradient-to-b from-red-50 to-transparent pointer-events-none" />
 
@@ -188,8 +189,8 @@ const OnboardingPage = () => {
                     <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-tr from-[#FF6B6B] to-[#FF8E53] flex items-center justify-center mb-4 shadow-lg shadow-orange-200">
                         <Sparkles className="w-8 h-8 text-white" />
                     </div>
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Almost There!</h1>
-                    <p className="text-gray-500">Just a few quick details to set up your profile.</p>
+                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Finish your profile</h1>
+                    <p className="text-gray-500">Set who you’d like to meet and where to look.</p>
                 </div>
 
                 <div className="space-y-8">

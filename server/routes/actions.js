@@ -219,8 +219,28 @@ router.post('/like', async (req, res) => {
 });
 
 // Get Likes for a user (People who liked them)
-router.get('/likes/:userId', async (req, res) => {
+const { requireAccountSession } = require('../utils/accountSession');
+router.delete('/me/likes/:profileId', requireAccountSession, async (req, res, next) => {
     try {
+        const fromUserId = req.accountId;
+        const toUserId = req.params.profileId;
+        if (!mongoose.Types.ObjectId.isValid(toUserId)) return res.sendStatus(400);
+        const match = await Match.exists({ $or: [
+            { user1Id: fromUserId, user2Id: toUserId }, { user1Id: toUserId, user2Id: fromUserId }
+        ] });
+        if (match) return res.status(409).json({ error: 'Unmatch from the conversation to remove an existing match.' });
+        await Like.deleteMany({ fromUserId, toUserId });
+        await SwipeAction.updateMany({ userId: fromUserId, targetUserId: toUserId, action: { $in: ['like', 'superlike'] } }, { $set: { action: 'dislike' } });
+        res.sendStatus(204);
+    } catch (error) { next(error); }
+});
+
+router.get('/likes/:userId', requireAccountSession, async (req, res) => {
+    try {
+        if (req.accountId !== req.params.userId) return res.sendStatus(403);
+        const account = await User.findById(req.accountId).select('isPremium premiumUntil');
+        if (!account) return res.sendStatus(404);
+        const vip = account.isPremium && (!account.premiumUntil || account.premiumUntil > new Date());
         // Find likes where toUserId is the current user
         const likes = await Like.find({ toUserId: req.params.userId }).sort({ createdAt: -1 });
 
@@ -234,7 +254,7 @@ router.get('/likes/:userId', async (req, res) => {
                 try { user = await User.findOne({ id: like.fromUserId }); } catch (e) { /* ignore */ }
             }
             // Add isSuperLike flag based on type
-            return user ? { user, createdAt: like.createdAt, action: like.type } : null;
+            return user ? { user: vip ? user : undefined, createdAt: like.createdAt, action: like.type } : null;
         }));
 
         res.json(populatedLikes.filter(l => l !== null));

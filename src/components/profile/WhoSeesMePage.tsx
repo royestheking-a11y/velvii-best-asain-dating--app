@@ -3,7 +3,7 @@ import { ChevronLeft, Eye, Crown } from 'lucide-react';
 import { motion } from 'motion/react';
 import { User } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
-import { users as apiUsers } from '@/services/api';
+import { account } from '@/services/api';
 import { formatTimeAgo } from '@/utils/helpers';
 
 interface WhoSeesMePageProps {
@@ -12,7 +12,7 @@ interface WhoSeesMePageProps {
 }
 
 interface ProfileView {
-  user: User;
+  user?: Pick<User, 'id' | 'fullName' | 'photos' | 'age' | 'location'>;
   timestamp: string;
 }
 
@@ -20,42 +20,24 @@ export const WhoSeesMePage: React.FC<WhoSeesMePageProps> = ({ onClose, onPremium
   const { currentUser } = useAuth();
   const [profileViews, setProfileViews] = useState<ProfileView[]>([]);
   const [loading, setLoading] = useState(true);
-
+  const [count, setCount] = useState(0);
+  const [error, setError] = useState('');
   useEffect(() => {
-    if (currentUser) {
-      loadProfileViews();
-    }
-  }, [currentUser]);
-
-  const loadProfileViews = async () => {
-    if (!currentUser) return;
-    try {
-      setLoading(true);
-      // Simulate profile views using API data
-      // Using getRecentVisitors for fresh data to simulate real-time views
-      const allUsers = await apiUsers.getRecentVisitors();
-
-      const simulatedViews: ProfileView[] = allUsers
-        .filter(user => user.id !== currentUser.id && user.gender !== currentUser.gender)
-        .slice(0, 12)
-        .map(user => ({
-          user,
-          timestamp: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
-        }))
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-      setProfileViews(simulatedViews);
-    } catch (e) {
-      console.error("Error loading views", e);
-    } finally {
-      setLoading(false);
-    }
-  };
+    let active = true;
+    account.profileVisits().then(data => {
+      if (!active) return;
+      setCount(data.count);
+      setProfileViews(data.visits);
+    }).catch(error => {
+      if (active) setError(error.response?.data?.error || 'Could not load profile views.');
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [currentUser?.id]);
 
   if (!currentUser) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-50 overflow-y-auto">
+    <div className="profile-service-screen velvii-detail-screen fixed inset-0 z-50 overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
         <button
@@ -75,7 +57,8 @@ export const WhoSeesMePage: React.FC<WhoSeesMePageProps> = ({ onClose, onPremium
           </div>
         )}
 
-        {!loading && (
+        {error && <p role="alert">{error}</p>}
+        {!loading && !error && (
           <>
             {/* Premium Prompt (if not premium) */}
             {!currentUser.isPremium && (
@@ -115,7 +98,7 @@ export const WhoSeesMePage: React.FC<WhoSeesMePageProps> = ({ onClose, onPremium
                   <Eye className="w-10 h-10 text-white" />
                 </div>
 
-                <h2 className="text-5xl mb-2 text-white font-bold">{profileViews.length}</h2>
+                <h2 className="text-5xl mb-2 text-white font-bold">{count}</h2>
                 <p className="text-white/90 text-lg font-medium">profile views this week</p>
               </div>
             </div>
@@ -124,11 +107,10 @@ export const WhoSeesMePage: React.FC<WhoSeesMePageProps> = ({ onClose, onPremium
             {profileViews.length > 0 && (
               <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
                 {profileViews.map((view, index) => {
-                  const age = view.user.dateOfBirth ? new Date().getFullYear() - new Date(view.user.dateOfBirth).getFullYear() : 25;
-
+                  const age = view.user?.age;
                   return (
                     <motion.div
-                      key={view.user.id}
+                      key={view.user?.id ?? index}
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: index * 0.05 }}
@@ -137,12 +119,12 @@ export const WhoSeesMePage: React.FC<WhoSeesMePageProps> = ({ onClose, onPremium
                       {/* Avatar */}
                       <div className="relative">
                         <img
-                          src={view.user.photos[0]}
-                          alt={currentUser.isPremium ? view.user.fullName : 'Hidden'}
+                          src={view.user?.photos?.[0]}
+                          alt={view.user ? view.user.fullName : 'Hidden'}
                           className={`w-16 h-16 rounded-full object-cover transition-all ${!currentUser.isPremium ? 'blur-md' : ''
                             }`}
                         />
-                        {!currentUser.isPremium && (
+                        {!view.user && (
                           <div className="absolute inset-0 flex items-center justify-center">
                             <Crown className="w-6 h-6 text-yellow-500 drop-shadow-md" />
                           </div>
@@ -152,10 +134,10 @@ export const WhoSeesMePage: React.FC<WhoSeesMePageProps> = ({ onClose, onPremium
                       {/* Info */}
                       <div className="flex-1">
                         <h3 className="font-bold text-gray-900 mb-1">
-                          {currentUser.isPremium ? view.user.fullName.split(' ')[0] : '???'}, {currentUser.isPremium ? age : '??'}
+                          {view.user ? view.user.fullName.split(' ')[0] : 'Hidden profile'}, {view.user && age !== undefined ? age : '??'}
                         </h3>
                         <p className="text-sm text-gray-500">
-                          {currentUser.isPremium ? view.user.location.city : 'Upgrade to view'}
+                          {view.user ? view.user.location.city : 'Upgrade to view'}
                         </p>
                       </div>
 

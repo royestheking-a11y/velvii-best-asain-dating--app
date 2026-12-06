@@ -1,7 +1,9 @@
+require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('./models/User');
 const VerificationRequest = require('./models/VerificationRequest');
-const MONGO_URI = "mongodb+srv://velviiorg_db_user:lvqyDCYBapnMa67y@cluster0.hbnzuhp.mongodb.net/VelviiDB?appName=Cluster0";
+const MONGO_URI = process.env.MONGO_URI;
+if (!MONGO_URI) throw new Error('Set MONGO_URI before running this script.');
 
 const connectDB = async () => {
     try {

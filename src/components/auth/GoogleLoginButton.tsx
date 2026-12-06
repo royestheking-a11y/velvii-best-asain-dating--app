@@ -28,7 +28,7 @@ const GoogleIcon = () => (
     </svg>
 );
 
-const GoogleLoginButton = () => {
+const GoogleLoginButton = ({ disabled = false }: { disabled?: boolean }) => {
     const { login } = useAuth();
     const navigate = useNavigate();
 
@@ -89,10 +89,12 @@ const GoogleLoginButton = () => {
 
     return (
         <motion.button
-            whileHover={{ scale: 1.02 }}
+            type="button"
+            disabled={disabled}
+            whileHover={disabled ? undefined : { scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => loginGoogle()}
-            className="w-full flex items-center justify-center px-4 py-3 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-all text-gray-700 font-medium"
+            className="w-full flex items-center justify-center px-4 py-3 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed transition-all text-gray-700 font-medium"
         >
             <GoogleIcon />
             Continue with Google

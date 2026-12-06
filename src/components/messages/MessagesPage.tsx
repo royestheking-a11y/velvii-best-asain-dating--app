@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 
 import { useNavigate } from 'react-router-dom';
 
-export const MessagesPage: React.FC = () => {
+export function MessagesPage({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { socket, onlineUsers } = useSocket();
@@ -23,9 +23,10 @@ export const MessagesPage: React.FC = () => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (currentUser) {
-      loadData();
-    }
+    if (!currentUser) return;
+    loadData();
+    window.addEventListener('velvii-match-updated', loadData);
+    return () => window.removeEventListener('velvii-match-updated', loadData);
   }, [currentUser]);
 
   // Handle Socket Updates - Real-time message updates from OTHER users
@@ -45,10 +46,15 @@ export const MessagesPage: React.FC = () => {
 
       socket.on('receive-message', handleNewMessage);
       socket.on('update-message', handleMessageUpdate);
+      const handleNotification = ({ type }: { type?: string } = {}) => {
+        if (type === 'match') void loadData();
+      };
+      socket.on('receive-notification', handleNotification);
 
       return () => {
         socket.off('receive-message', handleNewMessage);
         socket.off('update-message', handleMessageUpdate);
+        socket.off('receive-notification', handleNotification);
       };
     }
   }, [socket, currentUser]);
@@ -179,11 +185,11 @@ export const MessagesPage: React.FC = () => {
   }
 
   return (
-    <div className="h-full bg-white flex flex-col relative">
+    <div className={`velvii-page dating-inbox h-full bg-white flex flex-col relative${compact ? " dating-inbox--compact" : ""}`}>
       {/* Header */}
       <div className="border-b border-gray-200 px-6 py-4 sticky top-0 bg-white z-10">
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-2xl font-bold">Matches <span className="text-gray-400 text-lg font-medium">({newMatches.length + conversations.length})</span></h1>
+          {compact ? <h2 className="dating-inbox-title">Inbox</h2> : <h1 className="dating-inbox-title">Matches</h1>}
         </div>
 
         {/* Search Bar */}
@@ -200,7 +206,7 @@ export const MessagesPage: React.FC = () => {
       </div>
 
       {/* Content - Scrollable Area */}
-      <div className="flex-1 overflow-y-auto pb-24 scrollbar-hide">
+      <div className="flex-1 overflow-y-auto pb-6 scrollbar-hide">
 
         {/* Who Likes You */}
         {whoLikesYouCount > 0 && (
@@ -213,7 +219,7 @@ export const MessagesPage: React.FC = () => {
                 <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-600 to-pink-600" />
               </div>
               {/* Badge */}
-              <div className="absolute -top-1 -right-1 w-7 h-7 bg-orange-500 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-white">
+              <div className="dating-chat-accent absolute -top-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-white">
                 +{whoLikesYouCount}
               </div>
             </div>
@@ -221,7 +227,7 @@ export const MessagesPage: React.FC = () => {
               <h3 className="font-medium mb-1">Someone liked you!</h3>
               <p className="text-sm text-gray-500">Tap to respond</p>
             </div>
-            <div className="px-5 py-2 bg-orange-500 text-white rounded-full font-medium">
+            <div className="dating-chat-accent px-5 py-2 text-white rounded-full font-medium">
               Reveal
             </div>
           </motion.button>
@@ -246,7 +252,7 @@ export const MessagesPage: React.FC = () => {
                       alt={user.fullName}
                       className="w-full h-full rounded-full object-cover border-2 border-white"
                     />
-                    {onlineUsers.some(u => u.userId === user.id) && (
+                    {user.settings?.privacy?.showOnlineStatus !== false && onlineUsers.some(u => u.userId === user.id) && (
                       <div className="absolute bottom-1 right-1 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full" />
                     )}
                   </div>
@@ -281,7 +287,7 @@ export const MessagesPage: React.FC = () => {
                     alt={user.fullName}
                     className="w-16 h-16 rounded-full object-cover"
                   />
-                  {onlineUsers.some(u => u.userId === user.id) && (
+                  {user.settings?.privacy?.showOnlineStatus !== false && onlineUsers.some(u => u.userId === user.id) && (
                     <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white rounded-full" />
                   )}
                   {hasUnread && (

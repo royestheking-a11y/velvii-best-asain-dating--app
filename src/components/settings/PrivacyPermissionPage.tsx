@@ -26,17 +26,8 @@ export const PrivacyPermissionPage: React.FC<PrivacyPermissionPageProps> = ({ on
     }
   }, [currentUser]);
 
-  const updatePrivacySetting = (key: string, value: boolean) => {
+  const updatePrivacySetting = async (key: string, value: boolean) => {
     if (!currentUser) return;
-
-    // 1. Update local state immediately
-    switch (key) {
-      case 'hideAge': setHideAge(value); break;
-      case 'hideDistance': setHideDistance(value); break;
-      case 'hideLastSeen': setHideLastSeen(value); break;
-      case 'onlyShowToLiked': setOnlyShowToLiked(value); break;
-      case 'privatePhotos': setPrivatePhotos(value); break;
-    }
 
     // 2. Map UI keys to Backend keys
     // hideDistance (UI) -> showDistance (Backend, inverted)
@@ -56,11 +47,13 @@ export const PrivacyPermissionPage: React.FC<PrivacyPermissionPageProps> = ({ on
       ...currentUser.settings,
       privacy: {
         ...currentUser.settings?.privacy,
-        [backendKey]: backendValue
+        [backendKey]: backendValue,
+        ...(key === 'hideLastSeen' ? { showOnlineStatus: !value } : {})
       }
     };
 
-    updateCurrentUser({ settings: updatedSettings });
+    try { await updateCurrentUser({ settings: updatedSettings }); }
+    catch { toast.error('Could not save your privacy settings.'); }
   };
 
   return (
@@ -160,7 +153,7 @@ export const PrivacyPermissionPage: React.FC<PrivacyPermissionPageProps> = ({ on
           <h3 className="text-sm text-gray-600 mb-3 px-2">Contacts</h3>
           <div className="bg-white rounded-2xl overflow-hidden">
             <button
-              onClick={() => toast.info('Contact sync coming soon')}
+              disabled
               className="w-full p-4 flex items-center justify-between"
             >
               <div className="flex items-center gap-4">
@@ -169,7 +162,7 @@ export const PrivacyPermissionPage: React.FC<PrivacyPermissionPageProps> = ({ on
                 </div>
                 <div className="text-left">
                   <p className="text-gray-900">Sync Contacts</p>
-                  <p className="text-sm text-gray-500">Find friends on Velvii</p>
+                  <p className="text-sm text-gray-500">Contact sync isn’t available in this version</p>
                 </div>
               </div>
               <div className="px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">

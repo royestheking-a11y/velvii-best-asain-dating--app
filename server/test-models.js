@@ -1,8 +1,9 @@
+require('dotenv').config();
 
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // Use one of the provided keys
-const API_KEY = "AIzaSyBtHZy_gZK8IK6wJEnJZq4akdxbkurugKI";
+const API_KEY = process.env.GEMINI_API_KEY?.split(',')[0]?.trim();
 
 async function listModels() {
     const genAI = new GoogleGenerativeAI(API_KEY);

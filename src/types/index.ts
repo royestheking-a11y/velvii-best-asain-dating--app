@@ -223,6 +223,7 @@ export interface ChatRoom {
 
 // Filter preferences
 export interface FilterPreferences {
+  expandSearchArea?: boolean;
   ageRange: [number, number];
   maxDistance: number; // in km
   gender: 'male' | 'female' | 'everyone';

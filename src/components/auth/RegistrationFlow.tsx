@@ -331,25 +331,27 @@ export const RegistrationFlow: React.FC = () => {
   }, [step, data.email]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-pink-50 flex flex-col">
+    <div className="velvii-auth-screen velvii-register flex flex-col">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <button
             onClick={handleBack}
+            aria-label="Previous registration step"
             className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
           >
             <ChevronLeft className="w-5 h-5 text-gray-700" />
           </button>
-          <div className="text-2xl font-bold bg-gradient-to-r from-orange-500 to-orange-600 bg-clip-text text-transparent">
-            VELVII
+          <div className="swipe-brand">
+            velvii
           </div>
           <div className="w-10" />
         </div>
 
         {/* Progress Bar */}
         <div className="max-w-2xl mx-auto mt-4">
-          <div className="flex gap-2">
+          <p className="velvii-step">Step {step} of 6</p>
+          <div className="flex gap-2" aria-hidden="true">
             {[1, 2, 3, 4, 5, 6].map((s) => (
               <div
                 key={s}
@@ -695,7 +697,7 @@ export const RegistrationFlow: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <div className="bg-white border-t border-gray-200 px-6 py-4">
+      <div className="bg-white border-t border-gray-200 px-6 py-4 velvii-registration-footer">
         <div className="max-w-2xl mx-auto">
           <button
             onClick={handleNext}

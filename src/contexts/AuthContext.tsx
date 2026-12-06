@@ -9,7 +9,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (user: User) => void;
   logout: () => void;
-  updateCurrentUser: (updates: Partial<User>) => void;
+  updateCurrentUser: (updates: Partial<User>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -25,6 +25,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         // 1. Try to load cached user first for immediate UI (Optimistic Load)
         const cachedUserStr = localStorage.getItem('velvii_current_user');
         let cachedUser: User | null = null;
+        const existingId = localStorage.getItem('velvii_current_user_id');
+        if (existingId && existingId !== 'admin-session' && !localStorage.getItem('velvii_account_session')) {
+          localStorage.removeItem('velvii_current_user_id');
+          localStorage.removeItem('velvii_current_user');
+          return;
+        }
 
         if (cachedUserStr) {
           try {
@@ -93,7 +99,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     checkAuth();
   }, []);
 
-  const login = (user: User) => {
+  const login = (account: User & { accountSession?: string }) => {
+    const { accountSession, ...user } = account;
+    if (accountSession) localStorage.setItem('velvii_account_session', accountSession);
+    else localStorage.removeItem('velvii_account_session');
     setCurrentUser(user);
     if (user.id) {
       localStorage.setItem('velvii_current_user_id', user.id);
@@ -107,20 +116,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     localStorage.removeItem('velvii_current_user');
     // Clear other local keys if any
     localStorage.removeItem('velvii_saved_accounts');
+    localStorage.removeItem('velvii_account_session');
   };
 
   const updateCurrentUser = async (updates: Partial<User>) => {
     if (currentUser && currentUser.id) {
-      try {
-        // Optimistic update
-        setCurrentUser({ ...currentUser, ...updates });
-
-        // API update
-        await api.put(`/users/${currentUser.id}`, updates);
-      } catch (error) {
-        console.error("Error updating user profile:", error);
-        toast.error("Failed to update profile");
-      }
+      const { data } = await api.put<User>(`/users/${currentUser.id}`, updates);
+      setCurrentUser(previous => {
+        if (previous?.id !== currentUser.id) return previous;
+        const updated = { ...previous, ...updates, ...data };
+        localStorage.setItem('velvii_current_user', JSON.stringify(updated));
+        return updated;
+      });
     }
   };
 

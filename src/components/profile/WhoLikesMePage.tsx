@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronLeft, Crown, Sparkles, Heart } from 'lucide-react';
+import { ChevronLeft, Crown, Heart } from 'lucide-react';
 import { motion } from 'motion/react';
 import { User, Match } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 export const WhoLikesMePage: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const [likesYou, setLikesYou] = useState<User[]>([]);
+  const [likesYou, setLikesYou] = useState<Array<User | undefined>>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -42,8 +42,8 @@ export const WhoLikesMePage: React.FC = () => {
     }
   };
 
-  const handleInteract = (user: User) => {
-    if (currentUser?.isPremium) {
+  const handleInteract = (user?: User) => {
+    if (currentUser?.isPremium && user) {
       setSelectedUser(user);
     } else {
       onPremiumClick();
@@ -63,7 +63,7 @@ export const WhoLikesMePage: React.FC = () => {
           duration: 4000
         });
         // Update local list
-        setLikesYou(prev => prev.filter(u => u.id !== selectedUser.id));
+        setLikesYou(prev => prev.filter(u => u?.id !== selectedUser.id));
       } else {
         // Should verify if backend treats existing like as match trigger?
         // If they already liked us, and we swipe them, it creates match. 
@@ -83,7 +83,7 @@ export const WhoLikesMePage: React.FC = () => {
   if (!currentUser) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-50 overflow-y-auto">
+    <div className="velvii-detail-screen profile-service-screen velvii-detail-screen fixed inset-0 z-50 overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
         <button
@@ -109,35 +109,15 @@ export const WhoLikesMePage: React.FC = () => {
           <>
             {/* Premium Prompt (if not premium) */}
             {!currentUser.isPremium && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-gradient-to-br from-yellow-300 to-yellow-400 rounded-3xl p-6 mb-6 relative overflow-hidden"
-              >
-                <div className="relative z-10">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Crown className="w-6 h-6 text-yellow-800" />
-                    <span className="text-lg text-yellow-900 font-bold">Unlock Premium</span>
-                  </div>
-                  <p className="text-sm text-yellow-800 mb-4 font-medium">
-                    Upgrade to VIP to see who likes you and get unlimited likes!
-                  </p>
-                  <button
-                    onClick={onPremiumClick}
-                    className="px-6 py-3 bg-white text-yellow-800 rounded-full shadow-lg hover:shadow-xl transition-all font-bold"
-                  >
-                    Upgrade Now
-                  </button>
-                </div>
-                {/* Decorative Icon */}
-                <div className="absolute bottom-4 right-4 w-20 h-20 opacity-20">
-                  <Sparkles className="w-full h-full text-yellow-700" />
-                </div>
-              </motion.div>
+              <button type="button" onClick={onPremiumClick} className="vip-profile-banner vip-likes-banner">
+                <span className="vip-profile-icon"><Crown size={24} /></span>
+                <span><strong>Reveal your likes</strong><small>See who already liked you with Velvii VIP.</small></span>
+                <ChevronLeft className="vip-banner-chevron" size={20} />
+              </button>
             )}
 
             {/* Likes Count */}
-            <div className="bg-gradient-to-br from-pink-400 via-rose-400 to-red-500 rounded-3xl p-8 text-center mb-6 relative overflow-hidden shadow-xl">
+            <div className="vip-likes-count rounded-3xl p-8 text-center mb-6 relative overflow-hidden">
               {/* Glass overlay */}
               <div className="absolute inset-0 bg-white/10 backdrop-blur-sm" />
 
@@ -160,25 +140,22 @@ export const WhoLikesMePage: React.FC = () => {
             {/* Likes Grid */}
             {likesYou.length > 0 && (
               <div className="grid grid-cols-2 gap-3">
-                {likesYou.map((user) => (
+                {likesYou.map((user, index) => (
                   <motion.div
-                    key={user.id}
+                    key={user?.id ?? index}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => handleInteract(user)}
                     className="relative rounded-2xl overflow-hidden aspect-[3/4] cursor-pointer shadow-sm"
                   >
-                    {/* Image */}
-                    <img
-                      src={user.photos[0]}
-                      alt={currentUser.isPremium ? user.fullName : 'Hidden'}
-                      className={`w-full h-full object-cover transition-all ${!currentUser.isPremium ? 'blur-xl scale-110' : ''}`}
-                    />
+                    {user
+                      ? <img src={user.photos[0]} alt={user.fullName} className="w-full h-full object-cover" />
+                      : <div className="vip-locked-photo" aria-hidden="true" />}
 
                     {/* Gradient Overlay */}
                     <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/60" />
 
                     {/* Lock Icon (if not premium) */}
-                    {!currentUser.isPremium && (
+                    {!user && (
                       <div className="absolute inset-0 flex items-center justify-center z-10">
                         <div className="w-14 h-14 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center border border-white/20">
                           <Crown className="w-7 h-7 text-white" />
@@ -189,9 +166,9 @@ export const WhoLikesMePage: React.FC = () => {
                     {/* User Info */}
                     <div className="absolute bottom-0 left-0 right-0 p-4 text-white z-10">
                       <p className="text-lg font-bold">
-                        {currentUser.isPremium ? user.fullName.split(' ')[0] : '???'}
+                        {user ? user.fullName.split(' ')[0] : 'Hidden profile'}
                       </p>
-                      {currentUser.isPremium && user.dateOfBirth && (
+                      {user?.dateOfBirth && (
                         <p className="text-sm opacity-90">
                           {new Date().getFullYear() - new Date(user.dateOfBirth).getFullYear()}
                         </p>

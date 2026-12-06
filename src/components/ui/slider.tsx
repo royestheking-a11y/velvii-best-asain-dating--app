@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils"
 
 const Slider = React.forwardRef<
   React.ElementRef<typeof SliderPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
->(({ className, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & { thumbLabels?: string[] }
+>(({ className, thumbLabels, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}
     className={cn(
@@ -21,6 +21,7 @@ const Slider = React.forwardRef<
     {props.value?.map((_, i) => (
       <SliderPrimitive.Thumb
         key={i}
+        aria-label={thumbLabels?.[i]}
         className="block h-5 w-5 rounded-full border-2 border-orange-500 bg-white ring-offset-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-orange-50"
       />
     ))}

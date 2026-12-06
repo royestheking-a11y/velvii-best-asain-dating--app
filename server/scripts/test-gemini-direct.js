@@ -1,7 +1,8 @@
+require('dotenv').config();
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // The key we just updated in index.js
-const USER_PROVIDED_KEY = "AIzaSyBIYhHw_G6tnYvgMb_sgDpwKqTZG-Mlh60";
+const USER_PROVIDED_KEY = process.env.GEMINI_API_KEY?.split(',')[0]?.trim();
 
 async function testGemini() {
     console.log("----------------------------------------");

@@ -12,13 +12,14 @@ console.log("Cloudinary Config:", process.env.CLOUDINARY_CLOUD_NAME ? "Found" : 
 
 // Configure Cloudinary
 cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'djv9chdo9',
-    api_key: process.env.CLOUDINARY_API_KEY || '567472814886263',
-    api_secret: process.env.CLOUDINARY_API_SECRET || 'T2RPY8xv7IY3kOoXMP4tThpN_Zc',
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
 // MongoDB Connection
-const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://velviiorg_db_user:lvqyDCYBapnMa67y@cluster0.hbnzuhp.mongodb.net/VelviiDB?appName=Cluster0";
+const MONGO_URI = process.env.MONGO_URI;
+if (!MONGO_URI) throw new Error('Set MONGO_URI before running this script.');
 
 // Define Minimal Schemas (to avoid loading full app context if complex)
 const UserSchema = new mongoose.Schema({}, { strict: false });

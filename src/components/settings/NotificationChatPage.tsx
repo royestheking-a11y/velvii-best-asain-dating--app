@@ -74,7 +74,13 @@ export const NotificationChatPage: React.FC<NotificationChatPageProps> = ({ onCl
               title="Push Notifications"
               subtitle="Enable all push notifications"
               value={pushNotifications}
-              onChange={(val) => {
+              onChange={async (val) => {
+                if (val) {
+                  if (!('Notification' in window) || await Notification.requestPermission().catch(() => 'denied') !== 'granted') {
+                    toast.error('Allow notifications in your browser settings to enable them.');
+                    return;
+                  }
+                }
                 setPushNotifications(val);
                 saveSettings({ pushNotifications: val });
               }}

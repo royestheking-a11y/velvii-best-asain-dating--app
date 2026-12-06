@@ -90,3 +90,23 @@ Now we deploy the React/Vite frontend.
 ## ⚡ Performance Note
 Render Free Tier spins down after inactivity (15 mins). The first request might take 50 seconds to wake up.
 *   **Solution**: Upgrade to Render Starter ($7/mo) OR use a service like `cron-job.org` to ping your backend URL every 10 minutes to keep it awake.
+
+## Mobile projects
+
+The web app uses bottom navigation on phones and a sidebar on desktop. The production web build includes a service worker and manifest for browser installation over HTTPS.
+
+The `ios` and `android` directories are Capacitor projects. Set `VITE_API_URL` in `.env.production` to the externally reachable HTTPS API endpoint, including the `/api` path. Configure the backend's `NATIVE_APP_ORIGINS` with `capacitor://localhost,https://localhost` to accept requests from the default iOS and Android WebViews.
+
+Run `npm run native:sync` to build the web app and copy it into both projects. Open the synced projects with `npx cap open ios` or `npx cap open android`. Build and sign in Xcode or Android Studio using your own signing credentials and bundle identifier if required. The bundled app uses the same backend as the browser, so account and chat data stay shared.
+
+Before a store release, configure and test email verification, image uploads, OAuth, notifications, camera, microphone, and location on physical devices. The current browser OAuth and Web Push integrations need native equivalents for in-app Google sign-in and native push delivery.
+
+### Account settings sessions
+
+Set a long random `ACCOUNT_SESSION_SECRET` on the backend and share it across instances before deployment. Local development can use the generated process secret, which requires signing in again after a backend restart. Profile visits, membership status checks, and password changes use this session.
+
+### Local integrations
+
+Point `VITE_API_URL` to `http://localhost:3001/api` and `VITE_SOCKET_URL` to `http://localhost:3001` when testing the local stack. Use a disposable database for write tests. Check the Atlas connection separately before changing `MONGO_URI` to a shared database.
+
+Set Cloudinary, Gemini, VAPID, and session secrets on the backend only. The frontend receives the public Google OAuth client ID, the EmailJS public settings, and `VITE_PUBLIC_VAPID_KEY`. Keep private credentials out of every `VITE_` variable. Configure Google OAuth with the frontend origin for each environment. Use newly rotated credentials for deployment.

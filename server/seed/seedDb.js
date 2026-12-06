@@ -196,7 +196,8 @@ const uploadImageToCloudinary = async (imagePath, username) => {
 
 const seedDB = async () => {
     try {
-        const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://velviiorg_db_user:lvqyDCYBapnMa67y@cluster0.hbnzuhp.mongodb.net/VelviiDB?appName=Cluster0";
+        const MONGO_URI = process.env.MONGO_URI;
+        if (!MONGO_URI) throw new Error('Set MONGO_URI before running this script.');
         await mongoose.connect(MONGO_URI);
         console.log("Connected to DB for Seeding...");
 

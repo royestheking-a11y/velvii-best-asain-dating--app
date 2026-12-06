@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X, Edit, Shield, Heart, MapPin, Briefcase, GraduationCap,
@@ -10,10 +10,8 @@ import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { ProfileEditModal } from './ProfileEditModal';
 import { VerificationPage } from './verification/VerificationPage';
-import { getLikesForUser, getMatchesForUser, getVerificationRequestByUserId } from '@/utils/storage';
 import { getZodiacSign } from '@/utils/helpers';
-import { users as apiUsers } from '@/services/api';
-import api from '@/services/api';
+import { actions, users as apiUsers } from '@/services/api';
 
 interface ProfileViewProps {
   onClose: () => void;
@@ -25,53 +23,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [showVerification, setShowVerification] = useState(false);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<'info' | 'settings'>('info');
 
   // Calculate actual likes count from API
-  const [likesCount, setLikesCount] = useState(0);
+  const [likesCount, setLikesCount] = useState<number>();
   const [verificationStatus, setVerificationStatus] = useState<'pending' | 'rejected' | 'approved' | null>(null);
   const [isCheckingVerification, setIsCheckingVerification] = useState(true);
 
+  const userId = currentUser?.id;
   React.useEffect(() => {
-    const fetchCounts = async () => {
-      if (!currentUser) return;
-
-      // OPTIMIZATION: Eagerly reading cache to prevent "loading" flash
-      const cacheKey = `cache_verification_${currentUser.id}`;
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        try {
-          const { data } = JSON.parse(cached);
-          setVerificationStatus(data?.status || null);
-          setIsCheckingVerification(false);
-        } catch (e) { console.error("Cache read error", e); }
-      }
-
-      try {
-        const [likesRes, matchesRes, verificationRes] = await Promise.all([
-          api.get(`/actions/likes/${currentUser.id}`),
-          api.get(`/matches/${currentUser.id}`),
-          apiUsers.getVerificationStatus(currentUser.id)
-        ]);
-
-        const totalLikes = (likesRes.data?.length || 0);
-        const totalMatches = (matchesRes.data?.length || 0);
-
-        setLikesCount(totalLikes + totalMatches);
-
-        if (verificationRes) {
-          // Update with fresh data
-          setVerificationStatus(verificationRes.status);
-        }
-      } catch (error) {
-        console.error("Error fetching stats:", error);
-      } finally {
-        setIsCheckingVerification(false);
-      }
-    };
-
-    fetchCounts();
-  }, [currentUser]);
+    if (!userId || showVerification) return;
+    let active = true;
+    actions.getLikes(userId).then(likes => {
+      if (active) setLikesCount(likes.length);
+    }).catch(() => { if (active) setLikesCount(undefined); });
+    apiUsers.getVerificationStatus(userId).then(request => {
+      if (active) setVerificationStatus(request?.status ?? null);
+    }).catch(() => { if (active) setVerificationStatus(null); })
+      .finally(() => { if (active) setIsCheckingVerification(false); });
+    return () => { active = false; };
+  }, [userId, showVerification]);
 
   const handleSaveProfile = () => {
     // Context updates automatically
@@ -85,19 +55,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-white overflow-y-auto">
+      <div className="velvii-detail-screen owned-profile-view fixed inset-0 z-40 overflow-y-auto">
         {/* Hero Section with Photo Carousel */}
-        <div className="relative h-[60vh] md:h-[70vh] bg-gray-900">
+        <div className="owned-profile-hero relative">
           <AnimatePresence mode="wait">
             <motion.img
               key={currentPhotoIndex}
-              src={currentUser.photos[currentPhotoIndex]}
+              src={currentUser.photos[currentPhotoIndex] || currentUser.photos[0] || "/pwa-192x192.png"}
               alt={currentUser.fullName}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="w-full h-full object-cover"
+              className="owned-profile-photo"
               // Add simple tap navigation
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -131,6 +101,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
           <div className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-50">
             <button
               onClick={onClose}
+              aria-label="Close my profile"
               className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center shadow-lg hover:bg-white/40 transition-all text-white border border-white/20"
             >
               <X className="w-5 h-5" />
@@ -174,80 +145,26 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
           </div>
         </div>
 
-        {/* Content Section */}
-        <div className="bg-white -mt-6 rounded-t-3xl relative z-10 px-6 pb-20">
-          {/* Verification Banner */}
+        <div className="owned-profile-content">
           {!currentUser.isVerified && (
-            isCheckingVerification ? (
-              // Simple text loader instead of skeleton
-              <div className="mt-6 w-full h-20 flex items-center justify-center text-gray-400 text-sm">
-                Checking status...
-              </div>
-            ) : verificationStatus === 'pending' ? (
-              <button
-                onClick={() => setShowVerification(true)}
-                className="mt-6 w-full bg-gradient-to-r from-orange-500 to-amber-500 rounded-2xl p-4 flex items-center justify-between shadow-lg hover:opacity-90 transition-opacity"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-                    <Clock className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-white">Verification Under Review</p>
-                    <p className="text-xs text-white/80">We are reviewing your photo</p>
-                  </div>
-                </div>
-                <ChevronRight className="w-5 h-5 text-white" />
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowVerification(true)}
-                className="mt-6 w-full bg-gradient-to-r from-blue-500 to-cyan-500 rounded-2xl p-4 flex items-center justify-between shadow-lg hover:opacity-90 transition-opacity"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-                    <Shield className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-white">Tap to verify your profile photo</p>
-                    <p className="text-xs text-white/80">Get verified to increase matches</p>
-                  </div>
-                </div>
-                <ChevronRight className="w-5 h-5 text-white" />
-              </button>
-            )
+            <button type="button" className="profile-service profile-verification" onClick={() => setShowVerification(true)}>
+              <span className="profile-service-icon">{verificationStatus === 'pending' ? <Clock size={22} /> : <Shield size={22} />}</span>
+              <span>
+                <strong>{verificationStatus === 'pending' ? 'Verification under review' : verificationStatus === 'rejected' ? 'Retry photo verification' : 'Verify your profile photo'}</strong>
+                <small>{isCheckingVerification ? 'Checking status…' : verificationStatus === 'pending' ? 'Check your submission status' : 'Take a selfie to submit for review'}</small>
+              </span>
+              <ChevronRight size={19} />
+            </button>
           )}
 
-          {/* Likes Banner */}
-          <div className="mt-4 bg-gradient-to-r from-orange-50 to-pink-50 rounded-2xl p-4 flex items-center justify-between border border-orange-200">
-            <div className="flex items-center gap-3">
-              <div className="text-2xl">💛</div>
-              <div>
-                <p className="text-sm text-gray-600">
-                  <span className="font-bold text-orange-600">{likesCount}</span> {likesCount === 1 ? 'person likes' : 'people like'} you :)
-                </p>
-                <p className="text-xs text-gray-500">Swipe right more often to get more likes</p>
-              </div>
-            </div>
-            <button
-              onClick={() => {
-                if (currentUser.isPremium) {
-                  // Navigate to Who Likes Me (Needs implementation or routing, preserving existing behavior placeholder)
-                  // Assuming navigation logic or toast was here, but standard behavior usually routes.
-                  // For now, let's toast if premium, or just keep it active.
-                  // The user requested to CONNECT it to pro system.
-                  toast.success("Opening Who Likes Me...");
-                } else {
-                  toast.error('Upgrade to Premium to see who likes you!', {
-                    icon: '👑'
-                  });
-                }
-              }}
-              className="font-bold text-orange-600 text-sm hover:text-orange-700 transition-colors"
-            >
-              WHO LIKES ME?
-            </button>
-          </div>
+          <Link to="/app/likes" onClick={onClose} className="profile-service profile-likes-card owned-profile-likes">
+            <span className="profile-service-icon"><Heart size={22} strokeWidth={1.8} aria-hidden="true" /></span>
+            <span>
+              <strong>See Who Likes Me</strong>
+              <small>{likesCount === undefined ? 'Check your incoming likes' : likesCount === 1 ? '1 person likes you' : `${likesCount} people like you`}</small>
+            </span>
+            <ChevronRight size={19} />
+          </Link>
 
           {/* Personal Information */}
           <div className="mt-8">
@@ -304,7 +221,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
                 {currentUser.interests.map((interest, index) => (
                   <span
                     key={index}
-                    className="px-4 py-2 bg-gradient-to-r from-orange-50 to-pink-50 text-orange-600 rounded-full text-sm font-medium border border-orange-200"
+                    className="owned-profile-interest"
                   >
                     {interest}
                   </span>
@@ -320,12 +237,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
               <InfoRow
                 icon={<Heart className="w-5 h-5" />}
                 label="Looking For"
-                value="Casual, but open to serious"
+                value={({ relationship: "Serious relationship", casual: "Casual dating", friends: "New friends", not_sure: "Not sure yet" } as Record<string, string>)[currentUser.lookingFor ?? ""] || "Not set"}
               />
               <InfoRow
                 icon={<Star className="w-5 h-5" />}
                 label="Relationship Status"
-                value={currentUser.relationshipStatus || 'Single'}
+                value={currentUser.relationshipStatus || 'Not set'}
               />
             </div>
           </div>
@@ -396,18 +313,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
             />
             <ActionButton
               icon={<Share2 className="w-5 h-5" />}
-              label="Share My Profile"
+              label="Share Velvii"
               onClick={() => {
                 const shareData = {
-                  title: 'Check out my Velvii profile!',
+                  title: 'Velvii',
                   text: `Join me on Velvii!`,
                   url: window.location.origin
                 };
                 if (navigator.share) {
                   navigator.share(shareData).catch(console.error);
                 } else {
-                  navigator.clipboard.writeText(shareData.url);
-                  toast.success('Profile link copied to clipboard!');
+                  navigator.clipboard.writeText(shareData.url)
+                    .then(() => toast.success('Velvii link copied.'))
+                    .catch(() => toast.error('Could not copy the Velvii link.'));
                 }
               }}
             />
@@ -465,14 +383,10 @@ const ActionButton: React.FC<{
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center justify-between p-4 bg-gray-50 hover:bg-gray-100 rounded-2xl transition-all group"
+      className="profile-service"
     >
-      <div className="flex items-center gap-3">
-        <div className="text-gray-600 group-hover:text-orange-500 transition-colors">
-          {icon}
-        </div>
-        <span className="font-semibold text-gray-900">{label}</span>
-      </div>
+      <span className="profile-service-icon">{icon}</span>
+      <strong>{label}</strong>
       <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-orange-500 transition-colors" />
     </button>
   );

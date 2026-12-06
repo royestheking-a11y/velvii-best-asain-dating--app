@@ -1,3 +1,4 @@
+import { getMediaDataSettings } from '@/utils/storage';
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Upload, Camera, Trash2, Plus, Save, User, MapPin, Briefcase, GraduationCap, Heart, Ruler } from 'lucide-react';
@@ -63,7 +64,7 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({ isOpen, onCl
       setUploadingImage(true);
       toast.loading('Processing image...', { id: 'upload-toast' });
 
-      compressImage(file)
+      (getMediaDataSettings().highQualityUploads ? compressImage(file, 1600, 0.88) : compressImage(file))
         .then(async (result) => {
           // Upload to Cloudinary
           toast.loading('Uploading to cloud...', { id: 'upload-toast' });
@@ -103,17 +104,17 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({ isOpen, onCl
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!currentUser) return;
 
-    updateCurrentUser({
-      ...formData,
-      updatedAt: new Date().toISOString(),
-    });
-
-    toast.success('Profile updated successfully!');
-    onSave();
-    onClose();
+    try {
+      await updateCurrentUser({ ...formData, updatedAt: new Date().toISOString() });
+      toast.success('Profile updated successfully!');
+      onSave();
+      onClose();
+    } catch {
+      toast.error('Could not save your profile.');
+    }
   };
 
   const handleAutoLocation = async () => {

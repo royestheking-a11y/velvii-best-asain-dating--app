@@ -12,6 +12,7 @@ app.use(cors({
         'http://localhost:3000',
         'http://localhost:5173',
         'http://localhost:5174',
+        ...(process.env.NATIVE_APP_ORIGINS || '').split(',').map(origin => origin.trim()),
         'https://velvii-best-asain-dating-app.vercel.app',
         'https://velvii.vercel.app',  // Production frontend
         process.env.FRONTEND_URL, // Vercel deployment URL
@@ -40,7 +41,7 @@ if (publicVapidKey && privateVapidKey) {
 }
 
 // MongoDB Connection
-const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://velviiorg_db_user:lvqyDCYBapnMa67y@cluster0.hbnzuhp.mongodb.net/VelviiDB?appName=Cluster0";
+const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/velvii';
 
 mongoose.connect(MONGO_URI)
     .then(async () => {
@@ -67,8 +68,10 @@ app.use('/api/upload', require('./routes/upload')); // Generic image upload
 
 // Health check endpoint for keep-alive pings (cron-job.org)
 app.get('/api/health', (req, res) => {
-    res.json({
-        status: 'ok',
+    const databaseReady = mongoose.connection.readyState === 1;
+    res.status(databaseReady ? 200 : 503).json({
+        status: databaseReady ? 'ok' : 'degraded',
+        database: databaseReady ? 'connected' : 'unavailable',
         timestamp: new Date().toISOString(),
         uptime: process.uptime()
     });
@@ -378,8 +381,7 @@ const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // --- GEMINI AI CONFIGURATION ---
 // --- GEMINI AI CONFIGURATION ---
-const USER_PROVIDED_KEY = "AIzaSyBIYhHw_G6tnYvgMb_sgDpwKqTZG-Mlh60";
-const API_KEYS = [USER_PROVIDED_KEY, ...(process.env.GEMINI_API_KEY || "").split(',')].filter(k => k.trim());
+const API_KEYS = (process.env.GEMINI_API_KEY || '').split(',').map(key => key.trim()).filter(Boolean);
 
 let keyIndex = 0;
 const getGeminiModel = () => {
@@ -416,7 +418,7 @@ server.listen(PORT, () => {
     console.log(`SERVER RUNNING on port ${PORT}`);
     console.log("------------------------------------------");
     console.log("🚀 GEMINI AI SYSTEM ACTIVATED");
-    console.log("🔑 Loaded 12 API Keys");
+    console.log(`Gemini API keys configured: ${API_KEYS.length}`);
     console.log("🤖 Personas: Male/Female with Banglish Support");
     console.log("------------------------------------------");
 });

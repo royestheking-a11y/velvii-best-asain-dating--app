@@ -80,13 +80,13 @@ export const ProfileSetup: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen gradient-primary flex items-center justify-center p-4">
+    <div className="velvii-auth-screen gradient-primary flex items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-2xl"
       >
-        <div className="bg-white rounded-3xl shadow-2xl p-8 md:p-12">
+        <div className="velvii-auth-card rounded-3xl p-8 md:p-12">
           {/* Progress Bar */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-2">

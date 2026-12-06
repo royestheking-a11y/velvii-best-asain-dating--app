@@ -509,12 +509,26 @@ export const updateSubscription = (subscriptionId: string, updates: Partial<Subs
 
 // Filter Preference Functions
 export const getFilterPreferences = (): FilterPreferences | null => {
-  return getFromStorage<FilterPreferences | null>(STORAGE_KEYS.FILTER_PREFERENCES, null);
+  const userId = localStorage.getItem('velvii_current_user_id');
+  const shared = getFromStorage<FilterPreferences | null>(STORAGE_KEYS.FILTER_PREFERENCES, null);
+  if (!userId) return shared;
+  const key = `${STORAGE_KEYS.FILTER_PREFERENCES}_${userId}`;
+  const accountPreferences = getFromStorage<FilterPreferences | null>(key, null);
+  if (!accountPreferences && shared) {
+    setToStorage(key, shared);
+    localStorage.removeItem(STORAGE_KEYS.FILTER_PREFERENCES);
+  }
+  return accountPreferences || shared;
 };
 
 export const setFilterPreferences = (prefs: FilterPreferences): void => {
-  setToStorage(STORAGE_KEYS.FILTER_PREFERENCES, prefs);
+  const userId = localStorage.getItem('velvii_current_user_id');
+  setToStorage(userId ? `${STORAGE_KEYS.FILTER_PREFERENCES}_${userId}` : STORAGE_KEYS.FILTER_PREFERENCES, prefs);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('filter-preferences-updated'));
   }
+};
+
+export const getMediaDataSettings = (): { highQualityUploads?: boolean; dataSaver?: boolean } => {
+  return getFromStorage('velvii_data_settings', {});
 };

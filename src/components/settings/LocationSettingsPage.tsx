@@ -84,15 +84,16 @@ export const LocationSettingsPage: React.FC<LocationSettingsPageProps> = ({ onCl
         toast.success(`Selected ${result.city}, ${result.country}`);
     };
 
-    const handleSave = () => {
+    const handleSave = async () => {
         if (!currentLocation) return;
 
-        updateCurrentUser({
-            location: currentLocation,
-            isAutoLocation: isAuto
-        });
-        onClose();
-        toast.success('Location settings saved');
+        try {
+            await updateCurrentUser({ location: currentLocation, isAutoLocation: isAuto });
+            toast.success('Location settings saved');
+            onClose();
+        } catch {
+            toast.error('Could not save your location.');
+        }
     };
 
     return (

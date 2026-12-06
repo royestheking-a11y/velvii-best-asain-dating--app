@@ -20,15 +20,16 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg', 'favicon.svg', 'favicon-96x96.png'],
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'velvii-welcome.jpg', 'velvii-demo-maya.jpg', 'velvii-demo-avi.jpg', 'favicon.svg', 'favicon-96x96.png'],
       manifest: {
-        name: 'Velvii - Premium Dating',
+        id: '/',
+        scope: '/',
+        name: 'Velvii',
         short_name: 'Velvii',
-        description: 'Premium Dating Experience',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        description: 'Discover nearby people, match, and chat.',
+        theme_color: '#302036',
+        background_color: '#fcf8f7',
         display: 'standalone',
-        orientation: 'portrait',
         start_url: '/',
         icons: [
           {

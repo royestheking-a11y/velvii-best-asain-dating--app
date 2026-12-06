@@ -3,6 +3,91 @@ const router = express.Router();
 const User = require('../models/User');
 const { upload } = require('../config/cloudinary');
 
+const ProfileVisit = require('../models/ProfileVisit');
+const Subscription = require('../models/Subscription');
+const { requireAccountSession } = require('../utils/accountSession');
+const { passwordMatches, hashPassword } = require('../utils/passwords');
+
+router.post('/profile-visits/:id', requireAccountSession, async (req, res, next) => {
+    try {
+        const viewer = req.accountId;
+        const profile = req.params.id;
+        if (!/^[a-f\d]{24}$/i.test(profile)) return res.sendStatus(400);
+        if (viewer === profile) return res.sendStatus(204);
+        if (!await User.exists({ _id: profile, isProfileComplete: true })) return res.sendStatus(404);
+        await ProfileVisit.updateOne({ viewer, profile }, { $max: { viewedAt: new Date() } }, { upsert: true });
+        res.sendStatus(204);
+    } catch (error) {
+        if (error.code === 11000) return res.sendStatus(204);
+        next(error);
+    }
+});
+
+router.get('/me/profile-visits', requireAccountSession, async (req, res, next) => {
+    try {
+        const account = await User.findById(req.accountId).select('isPremium premiumUntil');
+        if (!account) return res.sendStatus(404);
+        const query = { profile: req.accountId, viewedAt: { $gte: new Date(Date.now() - 7 * 86400000) } };
+        const count = await ProfileVisit.countDocuments(query);
+        const vip = account.isPremium && (!account.premiumUntil || account.premiumUntil > new Date());
+        const recentVisits = ProfileVisit.find(query).sort({ viewedAt: -1 }).limit(50);
+        if (vip) recentVisits.populate('viewer');
+        const visits = await recentVisits.lean();
+        res.json({ count, visits: visits.map(visit => ({
+            timestamp: visit.viewedAt,
+            user: vip && visit.viewer ? {
+                id: String(visit.viewer._id), fullName: visit.viewer.fullName,
+                photos: visit.viewer.photos?.slice(0, 1), location: { city: visit.viewer.location?.city },
+                age: visit.viewer.settings?.privacy?.hideAge ? undefined : visit.viewer.age
+            } : undefined
+        })) });
+    } catch (error) { next(error); }
+});
+
+router.get('/me/subscription', requireAccountSession, async (req, res, next) => {
+    try {
+        const account = await User.findById(req.accountId).select('isPremium premiumUntil');
+        if (!account) return res.sendStatus(404);
+        const subscription = await Subscription.findOne({ userId: req.accountId, status: 'active', endDate: { $gt: new Date() } }).sort({ endDate: -1 });
+        res.json({ active: Boolean(account.isPremium && (!account.premiumUntil || account.premiumUntil > new Date())), subscription });
+    } catch (error) { next(error); }
+});
+
+router.put('/me/password', requireAccountSession, async (req, res, next) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+            return res.status(400).json({ error: 'Choose a password between 8 and 128 characters.' });
+        }
+        const account = await User.findById(req.accountId);
+        if (!account || !await passwordMatches(currentPassword, account.password)) {
+            return res.status(403).json({ error: 'Current password is incorrect.' });
+        }
+        const passwordLastChanged = new Date();
+        const result = await User.updateOne({ _id: account.id, password: account.password },
+            { $set: { password: await hashPassword(newPassword), passwordLastChanged } });
+        if (!result.matchedCount) return res.status(409).json({ error: 'Password changed. Sign in and try again.' });
+        res.json({ passwordLastChanged });
+    } catch (error) { next(error); }
+});
+
+router.get('/me/discovery', requireAccountSession, async (req, res, next) => {
+    try {
+        const senders = await require('../models/Like').distinct('fromUserId', { toUserId: req.accountId });
+        const users = await User.find({
+            _id: { $ne: req.accountId }, isProfileComplete: true,
+            $or: [{ 'settings.privacy.onlyShowToLiked': { $ne: true } }, { _id: { $in: senders.filter(id => /^[a-f\d]{24}$/i.test(id)) } }]
+        }).limit(200);
+        res.json(users.map(user => {
+            const profile = user.toJSON();
+            if (profile.settings?.privacy?.privatePhotos) profile.photos = profile.photos.slice(0, 1);
+            if (profile.settings?.privacy?.showLastActive === false) delete profile.lastActive;
+            if (profile.settings?.privacy?.showOnlineStatus === false) profile.isOnline = false;
+            return profile;
+        }));
+    } catch (error) { next(error); }
+});
+
 // Get all users (with filtering)
 router.get('/', async (req, res) => {
     try {
@@ -46,6 +131,9 @@ const { deleteFromCloudinary } = require('../utils/cloudinaryHelper');
 // Update user
 router.put('/:id', async (req, res) => {
     try {
+        if (['password', 'passwordLastChanged'].some(key => Object.hasOwn(req.body, key))) {
+            return res.status(400).json({ error: 'Use Account & Security to change your password.' });
+        }
         // CLEANUP: Check for removed photos
         if (req.body.photos) {
             const oldUser = await User.findById(req.params.id);
@@ -102,9 +190,16 @@ const VerificationRequest = require('../models/VerificationRequest');
 // ... existing code ...
 
 // Submit Verification Request
-router.post('/verify', async (req, res) => {
+router.post('/verify', requireAccountSession, async (req, res) => {
     try {
         const { userId, selfieUrl, photos } = req.body;
+        if (req.accountId !== userId) return res.sendStatus(403);
+        const photoArray = photos || (selfieUrl ? [selfieUrl] : []);
+        if (!Array.isArray(photoArray) || !photoArray.length || !photoArray.every(photo => {
+            const url = typeof photo === 'string' ? URL.parse(photo) : null;
+            return url?.protocol === 'https:' && url.hostname === 'res.cloudinary.com' &&
+                url.pathname.startsWith(`/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`);
+        })) return res.status(400).json({ error: 'Upload a selfie before submitting verification.' });
 
         // Check if pending request already exists
         const existingRequest = await VerificationRequest.findOne({ userId, status: 'pending' });
@@ -116,15 +211,13 @@ router.post('/verify', async (req, res) => {
         // Checking model: photos: [{ type: String, required: true }]
         // Frontend sends selfieUrl.
 
-        const photoArray = photos || (selfieUrl ? [selfieUrl] : []);
-
         const request = await VerificationRequest.create({
             userId,
             photos: photoArray,
             status: 'pending'
         });
 
-        res.json(request);
+        res.json({ status: request.status });
     } catch (error) {
         console.error("Verification Submission Error:", error);
         res.status(500).json({ error: 'Failed to submit verification request' });
@@ -132,10 +225,11 @@ router.post('/verify', async (req, res) => {
 });
 
 // Check Verification Status
-router.get('/:id/verification', async (req, res) => {
+router.get('/:id/verification', requireAccountSession, async (req, res) => {
     try {
+        if (req.accountId !== req.params.id) return res.sendStatus(403);
         const request = await VerificationRequest.findOne({ userId: req.params.id }).sort({ createdAt: -1 });
-        res.json(request || null); // Return null if no request found
+        res.json(request ? { status: request.status, rejectionReason: request.rejectionReason } : null);
     } catch (error) {
         res.status(500).json({ error: 'Error checking verification status' });
     }

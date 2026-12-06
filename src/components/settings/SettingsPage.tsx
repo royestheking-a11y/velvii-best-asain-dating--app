@@ -1,3 +1,4 @@
+import { account } from '@/services/api';
 import React, { useState, useEffect } from 'react';
 import {
   ChevronLeft, ChevronRight, User, Lock, Bell, HardDrive,
@@ -31,10 +32,10 @@ export const SettingsPage: React.FC = () => {
 
   const [verifiedOnly, setVerifiedOnly] = useState(savedPrefs.verifiedOnly);
   const [hideLastSeen, setHideLastSeen] = useState(currentUser?.settings?.privacy?.showLastActive !== undefined ? !currentUser.settings.privacy.showLastActive : false);
-  const [expandSearchArea, setExpandSearchArea] = useState(true);
+  const [expandSearchArea, setExpandSearchArea] = useState(savedPrefs.expandSearchArea ?? false);
   const [distance, setDistance] = useState(savedPrefs.maxDistance);
   const [ageRange, setAgeRange] = useState({ min: savedPrefs.ageRange[0], max: savedPrefs.ageRange[1] });
-  const [activeSubPage, setActiveSubPage] = useState<'personalInfo' | 'privacy' | 'notifications' | 'showMe' | 'lookingFor' | 'dataStorage' | 'accountSecurity' | 'feedback' | 'switchAccount' | 'location' | null>(null);
+  const [activeSubPage, setActiveSubPage] = useState<'personalInfo' | 'privacy' | 'notifications' | 'showMe' | 'lookingFor' | 'dataStorage' | 'accountSecurity' | 'feedback' | 'switchAccount' | 'location' | 'help' | 'about' | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // Save preferences when they change
@@ -46,11 +47,12 @@ export const SettingsPage: React.FC = () => {
       maxDistance: distance,
       ageRange: [ageRange.min, ageRange.max],
       verifiedOnly: verifiedOnly,
-      gender: savedPrefs.gender || 'everyone', // Keep existing or default
+      expandSearchArea,
+      gender: getFilterPreferences()?.gender ?? (currentUser.interestedIn === 'women' ? 'female' : currentUser.interestedIn === 'men' ? 'male' : 'everyone'), // Keep existing or default
       onlineOnly: savedPrefs.onlineOnly || false,
-      showCommonInterests: savedPrefs.showCommonInterests || true,
+      showCommonInterests: savedPrefs.showCommonInterests ?? true,
     });
-  }, [distance, ageRange, verifiedOnly, currentUser]);
+  }, [distance, ageRange, verifiedOnly, expandSearchArea, currentUser?.id]);
 
   // Sync hideLastSeen from backend when currentUser loads
   useEffect(() => {
@@ -76,6 +78,7 @@ export const SettingsPage: React.FC = () => {
       });
       // toast.success('Privacy settings updated'); // Optional
     } catch (error) {
+      setHideLastSeen(currentUser.settings?.privacy?.showLastActive === false);
       toast.error('Failed to update privacy settings');
     }
   };
@@ -91,24 +94,33 @@ export const SettingsPage: React.FC = () => {
     navigate('/login');
   };
 
-  const handleVerifiedToggle = (checked: boolean) => {
-    if (currentUser.isPremium) {
-      setVerifiedOnly(checked);
-    } else {
-      toast.error('Verified filter is for VIP members only!', {
-        icon: '👑',
-        description: 'Upgrade to filter out unverified profiles.'
-      });
-    }
-  };
+  const handleVerifiedToggle = setVerifiedOnly;
 
   const handleSwitchAccount = () => {
     setActiveSubPage('switchAccount');
   };
 
-  const handleRestorePurchases = () => {
-    toast.success('Checking for purchases...');
+  const handleRestorePurchases = async () => {
+    try {
+      const result = await account.subscription();
+      toast.info(result.active ? 'Your Velvii VIP membership is active.' : 'No active Velvii membership found.');
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Could not check your membership.');
+    }
   };
+
+  if (activeSubPage === 'help' || activeSubPage === 'about') {
+    return <section className="velvii-detail-screen fixed inset-0 z-50 bg-white overflow-y-auto p-6">
+      <button aria-label="Back to settings" onClick={() => setActiveSubPage(null)}><ChevronLeft /></button>
+      <h1 className="text-xl font-bold my-4">{activeSubPage === 'help' ? 'Help' : 'About Velvii'}</h1>
+      {activeSubPage === 'help' ? <>
+        <details className="p-3"><summary>How do matches work?</summary><p>When both people like each other, a conversation opens in Matches.</p></details>
+        <details className="p-3"><summary>How do I report a profile?</summary><p>Open the conversation menu and choose Report or Block.</p></details>
+        <details className="p-3"><summary>Where is my VIP membership?</summary><p>Open Subscription on your profile to check your status.</p></details>
+        <button className="velvii-primary" onClick={() => setActiveSubPage('feedback')}>Send feedback</button>
+      </> : <p>Velvii 1.0.0. Discover people nearby, match and start a conversation.</p>}
+    </section>;
+  }
 
   // Show sub-pages
   if (activeSubPage === 'personalInfo') {
@@ -152,7 +164,7 @@ export const SettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-white overflow-y-auto">
+    <div className="velvii-detail-screen fixed inset-0 z-50 bg-white overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
         <button
@@ -195,7 +207,7 @@ export const SettingsPage: React.FC = () => {
         <div className="px-4 py-6 border-b border-gray-100">
           <div className="flex items-center justify-between mb-4">
             <span className="text-gray-900">Distance</span>
-            <span className="text-orange-500">{distance}km+</span>
+            <span className="text-orange-500">{distance} km</span>
           </div>
 
           {/* Slider Container */}
@@ -206,14 +218,15 @@ export const SettingsPage: React.FC = () => {
             {/* Active Track */}
             <div
               className="absolute h-1 bg-orange-500 rounded-full left-0"
-              style={{ width: `${(distance / 150) * 100}%` }}
+              style={{ width: `${((distance - 1) / 199) * 100}%` }}
             />
 
             {/* Slider Input (Invisible but controls interaction) */}
             <input
               type="range"
               min="1"
-              max="150"
+              max="200"
+              aria-label="Maximum distance"
               value={distance}
               onChange={(e) => setDistance(Number(e.target.value))}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
@@ -223,7 +236,7 @@ export const SettingsPage: React.FC = () => {
             <div
               className="absolute w-5 h-5 bg-orange-500 rounded-full shadow-md pointer-events-none z-10"
               style={{
-                left: `calc(${(distance / 150) * 100}% - 10px)`,
+                left: `calc(${((distance - 1) / 199) * 100}% - 10px)`,
                 /* No top/translate needed if using flex container centering, 
                    but since it's absolute, we need to center it explicitly relative to container */
                 top: '50%',
@@ -277,17 +290,18 @@ export const SettingsPage: React.FC = () => {
             {/* Active Track */}
             <div
               className="absolute h-1 bg-orange-500 rounded-full left-0"
-              style={{ width: `${((ageRange.max - 18) / 62) * 100}%` }}
+              style={{ width: `${((ageRange.max - 18) / 82) * 100}%` }}
             />
 
             {/* Slider Input */}
             <input
               type="range"
               min="18"
-              max="80"
+              max="100"
+              aria-label="Maximum age"
               value={ageRange.max}
               onChange={(e) => {
-                setAgeRange({ ...ageRange, max: Number(e.target.value) });
+                setAgeRange({ ...ageRange, max: Math.max(ageRange.min, Number(e.target.value)) });
               }}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
             />
@@ -296,7 +310,7 @@ export const SettingsPage: React.FC = () => {
             <div
               className="absolute w-6 h-6 bg-orange-500 rounded-full shadow-md pointer-events-none z-10 flex items-center justify-center border-2 border-white"
               style={{
-                left: `calc(${((ageRange.max - 18) / 62) * 100}% - 12px)`,
+                left: `calc(${((ageRange.max - 18) / 82) * 100}% - 12px)`,
               }}
             >
               <div className="w-2 h-2 bg-white rounded-full" />
@@ -305,7 +319,7 @@ export const SettingsPage: React.FC = () => {
 
           <div className="flex items-center justify-between mt-2">
             <span className="text-gray-400 text-xs">18</span>
-            <span className="text-gray-400 text-xs">80+</span>
+            <span className="text-gray-400 text-xs">100</span>
           </div>
         </div>
 
@@ -315,10 +329,7 @@ export const SettingsPage: React.FC = () => {
             if (currentUser.isPremium) {
               setActiveSubPage('lookingFor');
             } else {
-              toast.error('Upgrade to Premium to set relationship goals!', {
-                icon: '👑',
-                description: 'This feature is available for VIP members only.'
-              });
+              navigate('/app/premium');
             }
           }}
           className="w-full px-4 py-4 flex items-center justify-between border-b border-gray-100 transition-colors hover:bg-gray-50 bg-white"
@@ -389,11 +400,9 @@ export const SettingsPage: React.FC = () => {
             onChange={(val) => {
               if (currentUser.isPremium) {
                 setHideLastSeen(val);
-                updatePrivacySettings({ showLastActive: !val });
+                updatePrivacySettings({ showLastActive: !val, showOnlineStatus: !val });
               } else {
-                toast.error('Upgrade to Premium to hide your status!', {
-                  icon: '👑'
-                });
+                navigate('/app/premium');
               }
             }}
           />
@@ -427,9 +436,7 @@ export const SettingsPage: React.FC = () => {
             if (currentUser.isPremium) {
               setActiveSubPage('privacy');
             } else {
-              toast.error('Privacy settings are for VIP members only!', {
-                icon: '👑'
-              });
+              navigate('/app/premium');
             }
           }}
         />
@@ -477,7 +484,7 @@ export const SettingsPage: React.FC = () => {
           icon={<HelpCircle className="w-5 h-5" />}
           iconBg="bg-gray-500"
           label="Help"
-          onClick={() => toast.info('Coming soon')}
+          onClick={() => setActiveSubPage('help')}
         />
 
         <SettingsButton
@@ -485,15 +492,16 @@ export const SettingsPage: React.FC = () => {
           iconBg="bg-orange-500"
           label="Share Velvii"
           subtitle="Invite your friends to Velvii"
-          onClick={() => {
-            if (navigator.share) {
-              navigator.share({
-                title: 'Velvii Dating App',
-                text: 'Join me on Velvii!',
-                url: window.location.origin,
-              });
-            } else {
-              toast.success('Share link copied!');
+          onClick={async () => {
+            try {
+              const url = window.location.origin;
+              if (navigator.share) await navigator.share({ title: 'Velvii', url });
+              else {
+                await navigator.clipboard.writeText(url);
+                toast.success('Share link copied!');
+              }
+            } catch (error) {
+              if (error.name !== 'AbortError') toast.error('Could not share the link.');
             }
           }}
         />
@@ -503,7 +511,7 @@ export const SettingsPage: React.FC = () => {
           iconBg="bg-cyan-500"
           label="About Velvii"
           subtitle="More information about Velvii"
-          onClick={() => toast.info('Velvii v1.0.0')}
+          onClick={() => setActiveSubPage('about')}
         />
       </div>
 

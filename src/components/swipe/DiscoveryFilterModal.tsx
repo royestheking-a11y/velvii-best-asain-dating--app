@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { ManualSingleSlider } from '@/components/ui/manual-single-slider';
 
-interface FilterState {
+export interface FilterState {
     distance: number[];
     ageRange: [number, number];
     gender: 'male' | 'female' | 'everyone';
     verifiedOnly: boolean;
-    hasBio: boolean;
+    expandSearchArea: boolean;
     onlineNow: boolean;
 }
 
@@ -24,13 +24,17 @@ interface DiscoveryFilterModalProps {
 
 interface ToggleProps {
     value: boolean;
+    label: string;
     onChange: (value: boolean) => void;
 }
 
-const Toggle: React.FC<ToggleProps> = ({ value, onChange }) => {
+const Toggle: React.FC<ToggleProps> = ({ value, label, onChange }) => {
     return (
         <button
             type="button"
+            role="switch"
+            aria-checked={value}
+            aria-label={label}
             onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -79,7 +83,7 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
             ageRange: [18, 50],
             gender: 'everyone',
             verifiedOnly: false,
-            hasBio: false,
+            expandSearchArea: false,
             onlineNow: false
         });
     };
@@ -110,6 +114,7 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                         <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100 flex-shrink-0 bg-white z-20">
                             <button
                                 type="button"
+                                aria-label="Close discovery filters"
                                 onClick={onClose}
                                 className="p-2 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
                             >
@@ -123,7 +128,7 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                                 onClick={handleClear}
                                 className="text-sm font-medium text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
                             >
-                                Clear
+                                Reset
                             </button>
                         </div>
 
@@ -137,11 +142,12 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                                     <h3 className="text-base font-bold text-gray-900">Show Me</h3>
                                 </div>
                                 <div className="grid grid-cols-3 gap-2">
-                                    {['male', 'female', 'everyone'].map((g) => (
+                                    {(['male', 'female', 'everyone'] as const).map((g) => (
                                         <button
                                             key={g}
+                                            aria-pressed={filters.gender === g}
                                             type="button"
-                                            onClick={() => setFilters(prev => ({ ...prev, gender: g as any }))}
+                                            onClick={() => setFilters(prev => ({ ...prev, gender: g }))}
                                             className={`py-3 px-3 rounded-xl text-sm font-bold transition-all cursor-pointer border ${filters.gender === g
                                                 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white border-transparent shadow-md transform scale-[1.02]'
                                                 : 'bg-white text-gray-600 border-gray-200 hover:border-purple-200 hover:bg-purple-50'
@@ -167,6 +173,7 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                                     </span>
                                 </div>
                                 <ManualSingleSlider
+                                    label="Maximum distance"
                                     value={filters.distance[0]}
                                     min={1}
                                     max={200}
@@ -174,6 +181,14 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                                 />
                             </div>
 
+                            <div className="flex items-center justify-between gap-4">
+                                <div>
+                                    <p className="text-sm font-bold">Expand search area</p>
+                                    <p className="text-xs text-gray-500">Look up to 200 km away if no profiles match within your distance.</p>
+                                </div>
+                                <Toggle label="Expand search area" value={filters.expandSearchArea}
+                                    onChange={value => setFilters(prev => ({ ...prev, expandSearchArea: value }))} />
+                            </div>
                             <Separator />
 
                             {/* Age Range Slider */}
@@ -188,7 +203,7 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                                     </span>
                                 </div>
                                 <Slider
-                                    defaultValue={[18, 50]}
+                                    thumbLabels={["Minimum age", "Maximum age"]}
                                     value={filters.ageRange}
                                     min={18}
                                     max={100}
@@ -217,8 +232,9 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                                             <p className="text-xs text-gray-500 font-medium mt-0.5">Only show verified profiles</p>
                                         </div>
                                     </div>
-                                    <div className="relative z-20 pointer-events-none">
+                                    <div className="relative z-20">
                                         <Toggle
+                                            label="Verified Photos"
                                             value={!!filters.verifiedOnly}
                                             onChange={(val) => setFilters(prev => ({ ...prev, verifiedOnly: val }))}
                                         />
@@ -239,8 +255,9 @@ export const DiscoveryFilterModal: React.FC<DiscoveryFilterModalProps> = ({
                                             <p className="text-xs text-gray-500 font-medium mt-0.5">Online within last 24h</p>
                                         </div>
                                     </div>
-                                    <div className="relative z-20 pointer-events-none">
+                                    <div className="relative z-20">
                                         <Toggle
+                                            label="Active Recently"
                                             value={!!filters.onlineNow}
                                             onChange={(val) => setFilters(prev => ({ ...prev, onlineNow: val }))}
                                         />

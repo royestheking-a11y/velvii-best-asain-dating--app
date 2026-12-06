@@ -3,6 +3,9 @@
       "version": "0.1.0",
       "private": true,
       "dependencies": {
+            "@capacitor/android": "^7.6.11",
+            "@capacitor/core": "^7.6.11",
+            "@capacitor/ios": "^7.6.11",
             "@emailjs/browser": "^4.4.1",
             "@google/generative-ai": "^0.24.1",
             "@radix-ui/react-accordion": "^1.2.3",
@@ -67,6 +70,7 @@
             "web-push": "^3.6.7"
       },
       "devDependencies": {
+            "@capacitor/cli": "^7.6.11",
             "@types/node": "^20.10.0",
             "@types/react": "^19.2.7",
             "@types/react-dom": "^19.2.3",
@@ -78,6 +82,7 @@
       "scripts": {
             "dev": "node server/index.js & vite",
             "build": "vite build",
-            "server": "node server/index.js"
+            "server": "node server/index.js",
+            "native:sync": "node scripts/build-native.mjs"
       }
 }

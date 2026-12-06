@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Toaster } from 'sonner';
-import { Routes, Route, Navigate, useLocation, useNavigate, Outlet } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useMatch } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SocketProvider, useSocket } from './contexts/SocketContext';
 import { LandingPage } from './components/landing/LandingPage';
@@ -11,6 +11,7 @@ import { RegistrationFlow } from './components/auth/RegistrationFlow';
 import { ProfileSetup } from './components/auth/ProfileSetup';
 import OnboardingPage from './components/auth/OnboardingPage';
 import { SwipePage } from './components/swipe/SwipePage';
+import { SwipePreview } from './components/swipe/SwipePreview';
 import { MessagesPage } from './components/messages/MessagesPage';
 import { ChatPage } from './components/chat/ChatPage';
 import { ProfilePage } from './components/profile/ProfilePage';
@@ -21,32 +22,45 @@ import { WhoLikesMePage } from './components/profile/WhoLikesMePage';
 import { BottomNav } from './components/layout/BottomNav';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { AdminRoute } from './components/layout/AdminRoute';
-import { users as usersApi, matches as matchesApi } from './services/api';
+import { matches as matchesApi } from './services/api';
 import { SplashScreen } from './components/layout/SplashScreen';
 import { ReloadPrompt } from './components/pwa/ReloadPrompt';
 import { SEO } from './components/SEO';
 
 // Wrapper for main app pages to include BottomNav
 const MainLayout = () => {
-    const navigate = useNavigate();
     const { currentUser } = useAuth();
     const [matchCount, setMatchCount] = useState(0);
     const { socket } = useSocket();
+    const discovery = useMatch('/app');
+    const chat = useMatch('/app/chat/:id');
+    const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
 
     useEffect(() => {
-        if (currentUser) {
-            updateMatchCount();
-        }
+        const query = window.matchMedia('(min-width: 900px)');
+        const update = () => setWide(query.matches);
+        query.addEventListener('change', update);
+        return () => query.removeEventListener('change', update);
+    }, []);
+
+    useEffect(() => {
+        if (!currentUser) return;
+        updateMatchCount();
+        window.addEventListener('velvii-match-updated', updateMatchCount);
+        return () => window.removeEventListener('velvii-match-updated', updateMatchCount);
     }, [currentUser]);
 
     useEffect(() => {
         if (socket) {
             const handleUpdate = () => updateMatchCount();
             socket.on('receive-message', handleUpdate);
-            socket.on('new-match', handleUpdate);
+            const handleNotification = ({ type }: { type?: string } = {}) => {
+                if (type === 'match') handleUpdate();
+            };
+            socket.on('receive-notification', handleNotification);
             return () => {
                 socket.off('receive-message', handleUpdate);
-                socket.off('new-match', handleUpdate);
+                socket.off('receive-notification', handleNotification);
             };
         }
     }, [socket, currentUser]);
@@ -63,11 +77,11 @@ const MainLayout = () => {
     };
 
     return (
-        <div className="h-screen flex flex-col bg-black">
-            <div className="flex-1 overflow-hidden">
+        <div className="velvii-shell">
+            <main className="velvii-workspace">
                 <Outlet />
-            </div>
-            <BottomNav matchCount={matchCount} />
+            </main>
+            <BottomNav matchCount={matchCount} rail={wide && (discovery || chat) ? <MessagesPage compact /> : undefined} />
         </div>
     );
 };
@@ -115,10 +129,13 @@ export default function App() {
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/signup" element={<SignupPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-
-                    <Route path="/onboarding/register" element={<RegistrationFlow />} />
-                    <Route path="/onboarding/profile" element={<ProfileSetup />} />
-                    <Route path="/onboarding" element={<OnboardingPage />} />
+                    <Route path="/preview" element={<SwipePreview />} />
+                    <Route path="/preview/vip" element={<PremiumPage preview />} />
+                    <Route element={<div className="velvii-auth"><aside aria-hidden="true" className="velvii-auth-photo" /><main className="velvii-auth-body"><Outlet /></main></div>}>
+                        <Route path="/onboarding/register" element={<RegistrationFlow />} />
+                        <Route path="/onboarding/profile" element={<ProfileSetup />} />
+                        <Route path="/onboarding" element={<OnboardingPage />} />
+                    </Route>
 
                     {/* Protected Main App Routes */}
                     <Route path="/app" element={<ProtectedRoute />}>
@@ -127,10 +144,10 @@ export default function App() {
                             <Route index element={<SwipePage />} />
                             <Route path="matches" element={<MessagesPage />} />
                             <Route path="profile" element={<ProfilePage />} />
+                            <Route path="chat/:id" element={<ChatPage />} />
                         </Route>
 
                         {/* Full Screen Routes */}
-                        <Route path="chat/:id" element={<ChatPage />} />
                         <Route path="settings" element={<SettingsPage />} />
                         <Route path="premium" element={<PremiumPage />} />
                         <Route path="likes" element={<WhoLikesMePage />} />

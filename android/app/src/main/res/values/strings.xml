@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Velvii</string>
+    <string name="title_activity_main">Velvii</string>
+    <string name="package_name">app.velvii.mobile</string>
+    <string name="custom_url_scheme">app.velvii.mobile</string>
+</resources>

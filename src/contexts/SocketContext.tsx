@@ -31,7 +31,12 @@ const SocketContext = createContext<SocketContextType | undefined>(undefined);
 
 // Use environment variable or default to localhost, stripping /api if present
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
-const SOCKET_URL = API_URL.replace('/api', '');
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || API_URL.replace(/\/api\/?$/, '');
+
+function notificationPreferences() {
+    try { return JSON.parse(localStorage.getItem('velvii_notification_settings') || '{}'); }
+    catch { return {}; }
+}
 
 const PUBLIC_VAPID_KEY = import.meta.env.VITE_PUBLIC_VAPID_KEY || 'BK5krt_bXkImA7h-U5i4PUxTqnp6ojLAe4QM0XhmSsp-5B8OZFRAPY2Nm9wQB9DVlc1-zaAdCIpsGL8OpEHphn4';
 
@@ -341,10 +346,15 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
             // --- GLOBAL NOTIFICATION LISTENER ---
             newSocket.on('receive-notification', (notification: any) => {
+                const preferences = notificationPreferences();
+                if (notification.type === 'match' && preferences.newMatches === false ||
+                    notification.type === 'message' && preferences.newMessages === false ||
+                    notification.type === 'superlike' && preferences.superLikes === false ||
+                    notification.type === 'promotion' && preferences.promotions !== true) return;
                 // Play specific sounds based on type
                 if (notification.type === 'match') {
                     const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3'); // Success Chime
-                    audio.play().catch(() => { });
+                    if (preferences.soundEnabled !== false) audio.play().catch(() => {});
                     toast.success(notification.title, {
                         description: notification.message,
                         duration: 5000,
@@ -353,12 +363,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                 } else if (notification.type === 'message') {
                     // Message sound is handled in receive-message usually, but if this is a generic alert:
                     const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3'); // Blip
-                    audio.play().catch(() => { });
+                    if (preferences.soundEnabled !== false) audio.play().catch(() => {});
                     toast.message(notification.title, { description: notification.message });
                 }
 
                 // BROWSER SYSTEM NOTIFICATION (Background Support)
-                if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+                if (preferences.pushNotifications !== false && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
                     try {
                         new Notification(notification.title, {
                             body: notification.message,
@@ -378,9 +388,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
                 // Play Message Sound (Tantan-like quick pop)
                 // Only play if not me (obviously)
-                if (data.senderId !== currentUser.id) {
+                const preferences = notificationPreferences();
+                if (data.senderId !== currentUser.id && preferences.newMessages !== false) {
+                    if (preferences.vibrationEnabled !== false && typeof navigator.vibrate === 'function') navigator.vibrate(100);
                     const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3'); // Pop sound
-                    audio.play().catch(e => console.log('Audio autoplay blocked', e));
+                    if (preferences.soundEnabled !== false) audio.play().catch(() => {});
 
                     // Show Toast if NOT on the chat page for this user
                     // Simple check: if URL doesn't contain matchId (approximate)
@@ -399,7 +411,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                         });
 
                         // BROWSER NOTIFICATION
-                        if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+                        if (preferences.pushNotifications !== false && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
                             try {
                                 new Notification("New Message", {
                                     body: notificationText,
@@ -433,15 +445,6 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                     });
                 }
             });
-
-            // Request Permission on Connect
-            if ('Notification' in window && Notification.permission === 'default') {
-                try {
-                    Notification.requestPermission();
-                } catch (e) {
-                    console.log("Notification permission request failed", e);
-                }
-            }
 
             // Sync Online Users
             newSocket.on('get-users', (users: any) => {

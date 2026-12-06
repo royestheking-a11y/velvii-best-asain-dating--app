@@ -136,7 +136,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({ onClose }) =
         stopCamera();
         setStep('processing');
 
-        setTimeout(async () => {
+        void (async () => {
             try {
                 // Upload to Cloudinary first
                 const uploadedUrl = await apiUpload.image(imageData);
@@ -154,7 +154,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({ onClose }) =
                 setStep('intro'); // Go back to start on fail
                 toast.error('Failed to submit verification. Please try again.');
             }
-        }, 2000);
+        })();
     }, [currentUser, stopCamera]);
 
     const handleClose = () => {

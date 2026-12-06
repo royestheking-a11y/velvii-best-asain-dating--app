@@ -1,3 +1,4 @@
+import { getMediaDataSettings } from '@/utils/storage';
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Send, Image as ImageIcon, MoreVertical, ShieldAlert, Ban, Trash2, Check, CheckCheck, BadgeCheck, Phone, PhoneOff, Flag, X, Video } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -15,32 +16,40 @@ import { CallTypeSelector } from '@/components/calling/CallTypeSelector';
 import { deleteMatch, addBlock, deleteAllMessagesForMatch, getMessagesForMatch, getAllMessages, setAllMessages } from '@/utils/storage';
 import { matches as apiMatches, actions as apiActions } from '@/services/api';
 
-import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { useParams, useLocation, useNavigate, Navigate } from 'react-router-dom';
 
-export const ChatPage: React.FC = () => {
+export function ChatPage() {
   const { id: matchId } = useParams();
-  const location = useLocation();
+  const { state } = useLocation();
+  const { currentUser } = useAuth();
+  const [resolved, setResolved] = useState<{ matchId: string; user: User | null }>();
+  const suggested = state?.user as User | undefined;
+  const userId = currentUser?.id;
+
+  useEffect(() => {
+    if (!matchId || !userId || suggested) return;
+    let active = true;
+    apiMatches.getAll(userId).then(matches => {
+      if (active) setResolved({ matchId, user: matches.find(item => item.match.id === matchId)?.user ?? null });
+    }).catch(() => {
+      if (active) setResolved({ matchId, user: null });
+    });
+    return () => { active = false; };
+  }, [matchId, userId, suggested]);
+
+  if (!matchId) return <Navigate to="/app/matches" replace />;
+  const otherUser = suggested ?? (resolved?.matchId === matchId ? resolved.user : undefined);
+  if (otherUser === undefined) return <div className="velvii-empty" role="status">Opening chat…</div>;
+  if (otherUser === null) return <Navigate to="/app/matches" replace />;
+  return <ChatConversation key={matchId} matchId={matchId} otherUser={otherUser} />;
+}
+
+function ChatConversation({ matchId, otherUser }: { matchId: string; otherUser: User }) {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { socket, callUser, acceptVoiceRequest, rejectVoiceRequest, onlineUsers } = useSocket();
-  const [messages, setMessages] = useState<Message[]>(() => {
-    // Instant Load from Local Storage
-    if (matchId) {
-      return getMessagesForMatch(matchId);
-    }
-    return [];
-  });
-
-  // Navigation & State Check
-  const otherUser = location.state?.user as User;
-
-  useEffect(() => {
-    if (!otherUser || !matchId) {
-      navigate('/app/matches');
-    }
-  }, [otherUser, matchId, navigate]);
-
-  const onBack = () => navigate(-1);
+  const [messages, setMessages] = useState<Message[]>(() => getMessagesForMatch(matchId));
+  const onBack = () => navigate('/app/matches');
 
   // UI State
   const [inputText, setInputText] = useState('');
@@ -61,9 +70,6 @@ export const ChatPage: React.FC = () => {
       markRead();
     }
   }, [matchId, currentUser, otherUser]);
-
-  // If redirecting, return null
-  if (!otherUser || !matchId) return null;
 
   // Scroll Logic
   const isInitialLoad = useRef(true);
@@ -273,7 +279,7 @@ export const ChatPage: React.FC = () => {
       toast.loading('Uploading image...', { id: 'image-upload' });
 
       // 1. Compress the image
-      const compressedImage = await compressImage(file);
+      const compressedImage = await (getMediaDataSettings().highQualityUploads ? compressImage(file, 1600, 0.88) : compressImage(file));
 
       // 2. Upload to Cloudinary first (returns URL)
       const imageUrl = await apiUpload.image(compressedImage);
@@ -482,11 +488,11 @@ export const ChatPage: React.FC = () => {
   if (!currentUser) return <div className="p-4">Loading...</div>;
 
   return (
-    <div className="h-screen bg-white flex flex-col">
+    <div className="velvii-page velvii-chat bg-white flex flex-col">
       {/* Header */}
       <div className={`p-4 border-b border-gray-200 flex items-center justify-between z-10 ${otherUser.email === 'team@velvii.app' ? 'bg-gradient-to-r from-orange-500 to-pink-600 text-white' : 'bg-white'}`}>
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="w-10 h-10 rounded-full hover:bg-black/10 flex items-center justify-center transition-colors">
+          <button aria-label="Back to matches" onClick={onBack} className="w-10 h-10 rounded-full hover:bg-black/10 flex items-center justify-center transition-colors">
             <ArrowLeft className={`w-5 h-5 ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-700'}`} />
           </button>
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowProfile(true)}>
@@ -494,9 +500,9 @@ export const ChatPage: React.FC = () => {
             <div>
               <h3 className={`text-lg font-bold ${otherUser.email === 'team@velvii.app' ? 'text-white' : 'text-gray-900'}`}>{otherUser.fullName}</h3>
               <p className={`text-sm ${otherUser.email === 'team@velvii.app' ? 'text-white/80' : 'text-gray-500'}`}>
-                {onlineUsers.some(u => u.userId === otherUser.id)
+                {otherUser.settings?.privacy?.showOnlineStatus !== false && onlineUsers.some(u => u.userId === otherUser.id)
                   ? 'Online now'
-                  : otherUser.lastActive
+                  : otherUser.settings?.privacy?.showLastActive !== false && otherUser.lastActive
                     ? `Last seen ${getLastSeenText(otherUser.lastActive)}`
                     : 'Offline'}
               </p>
@@ -625,7 +631,7 @@ export const ChatPage: React.FC = () => {
           <button
             onClick={handleSend}
             disabled={!inputText.trim()}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-white transition-all ${inputText.trim() ? 'bg-orange-500 shadow-md' : 'bg-gray-300'}`}>
+            className={`w-10 h-10 rounded-full flex items-center justify-center text-white transition-all ${inputText.trim() ? 'dating-chat-accent shadow-md' : 'bg-gray-300'}`}>
             <Send className="w-5 h-5 ml-0.5" />
           </button>
         </div>
@@ -912,12 +918,12 @@ const MessageBubble = ({ message, isOwn, otherUser, onContextMenu }: any) => {
       )}
 
       <div className={`relative px-4 py-2 min-w-[80px] transition-transform active:scale-95 ${isOwn
-        ? 'bg-orange-500 text-white rounded-2xl rounded-tr-sm'
+        ? 'dating-chat-accent text-white rounded-2xl rounded-tr-sm'
         : 'bg-white border border-gray-100 text-gray-900 rounded-2xl rounded-tl-sm shadow-sm'
         }`}>
         {message.type === 'image' ? (
           <div className="mb-1">
-            <img src={message.content} alt="Content" className="rounded-lg max-w-full" />
+            <img src={message.content} alt="Content" loading={getMediaDataSettings().dataSaver ? "lazy" : "eager"} className="rounded-lg max-w-full" />
           </div>
         ) : (
           <p className="text-[15px] leading-relaxed break-words">{message.content}</p>

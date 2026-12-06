@@ -8,7 +8,6 @@ interface DataStoragePageProps {
 }
 
 export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => {
-    const [autoplayVideos, setAutoplayVideos] = useState(true);
     const [highQualityUploads, setHighQualityUploads] = useState(false);
     const [dataSaver, setDataSaver] = useState(false);
 
@@ -17,7 +16,6 @@ export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => 
         if (savedSettings) {
             try {
                 const parsed = JSON.parse(savedSettings);
-                setAutoplayVideos(parsed.autoplayVideos ?? true);
                 setHighQualityUploads(parsed.highQualityUploads ?? false);
                 setDataSaver(parsed.dataSaver ?? false);
             } catch (e) {
@@ -27,7 +25,6 @@ export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => 
     }, []);
 
     const dataSettings = {
-        autoplayVideos,
         highQualityUploads,
         dataSaver,
     };
@@ -37,14 +34,12 @@ export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => 
         localStorage.setItem('velvii_data_settings', JSON.stringify(newSettings));
     };
 
+    const cacheKeys = () => Object.keys(localStorage).filter(key => key.startsWith('cache_'));
+    const [cacheBytes, setCacheBytes] = useState(() => cacheKeys().reduce((size, key) => size + new Blob([localStorage.getItem(key) ?? '']).size, 0));
     const handleClearCache = () => {
-        // Only clear acceptable cache keys, do not wipe user session
-        // For now, we simulate a clear
-        toast.promise(new Promise((resolve) => setTimeout(resolve, 1500)), {
-            loading: 'Clearing cache...',
-            success: 'Cache cleared successfully (128 MB freed)',
-            error: 'Failed to clear cache',
-        });
+        cacheKeys().forEach(key => localStorage.removeItem(key));
+        setCacheBytes(0);
+        toast.success('Velvii’s local data cache was cleared.');
     };
 
     return (
@@ -67,21 +62,10 @@ export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => 
                     <h3 className="text-sm text-gray-600 mb-3 px-2">Media Auto-Download</h3>
                     <div className="bg-white rounded-2xl overflow-hidden">
                         <ToggleItem
-                            icon={<Play className="w-5 h-5" />}
-                            iconBg="bg-blue-500"
-                            title="Autoplay Videos"
-                            subtitle="Automatically play videos on cellular data"
-                            value={autoplayVideos}
-                            onChange={(val) => {
-                                setAutoplayVideos(val);
-                                saveSettings({ autoplayVideos: val });
-                            }}
-                        />
-                        <ToggleItem
                             icon={<Image className="w-5 h-5" />}
                             iconBg="bg-purple-500"
                             title="High Quality Uploads"
-                            subtitle="Always upload photos in original quality"
+                            subtitle="Upload photos at a higher resolution"
                             value={highQualityUploads}
                             onChange={(val) => {
                                 setHighQualityUploads(val);
@@ -99,7 +83,7 @@ export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => 
                             icon={<Wifi className="w-5 h-5" />}
                             iconBg="bg-green-500"
                             title="Data Saver Mode"
-                            subtitle="Reduce data usage for calls and media"
+                            subtitle="Defer chat images until they’re near the screen"
                             value={dataSaver}
                             onChange={(val) => {
                                 setDataSaver(val);
@@ -114,7 +98,7 @@ export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => 
                     <h3 className="text-sm text-gray-600 mb-3 px-2">Storage Usage</h3>
                     <div className="bg-white rounded-2xl overflow-hidden">
                         <button
-                            onClick={() => toast.info('Storage management coming soon')}
+                            onClick={handleClearCache}
                             className="w-full p-4 flex items-center justify-between border-b border-gray-100"
                         >
                             <div className="flex items-center gap-4">
@@ -122,8 +106,8 @@ export const DataStoragePage: React.FC<DataStoragePageProps> = ({ onClose }) => 
                                     <Smartphone className="w-5 h-5" />
                                 </div>
                                 <div className="text-left">
-                                    <p className="text-gray-900">Manage Storage</p>
-                                    <p className="text-sm text-gray-500">2.4 GB used</p>
+                                    <p className="text-gray-900">Clear cached app data</p>
+                                    <p className="text-sm text-gray-500">{(cacheBytes / 1024).toFixed(1)} KB of cached app data</p>
                                 </div>
                             </div>
                             <ChevronLeft className="w-5 h-5 text-gray-400 rotate-180" />

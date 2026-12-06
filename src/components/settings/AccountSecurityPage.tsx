@@ -1,3 +1,4 @@
+import { account } from '@/services/api';
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, Shield, Smartphone, Mail, Lock, Key, Trash2, CheckCircle, AlertTriangle } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -12,8 +13,7 @@ interface AccountSecurityPageProps {
 import { formatTimeAgo } from '@/utils/helpers';
 
 export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({ onClose }) => {
-    const { currentUser, updateCurrentUser } = useAuth();
-    const [twoFactor, setTwoFactor] = useState(false);
+    const { currentUser, login } = useAuth();
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     // Password Change State
@@ -25,25 +25,9 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({ onClos
     });
     const [isSavingPassword, setIsSavingPassword] = useState(false);
 
-    useEffect(() => {
-        const savedSettings = localStorage.getItem('velvii_security_settings');
-        if (savedSettings) {
-            try {
-                const parsed = JSON.parse(savedSettings);
-                setTwoFactor(parsed.twoFactor ?? false);
-            } catch (e) {
-                console.error("Failed to parse security settings", e);
-            }
-        }
-    }, []);
-
-    const saveSettings = (updates: { twoFactor: boolean }) => {
-        localStorage.setItem('velvii_security_settings', JSON.stringify(updates));
-    };
-
     const handleDeleteAccount = () => {
         // In a real app, this would be a serious API call
-        toast.error('Cannot delete account in demo mode');
+        toast.info('Account deletion isn’t available in the app. Use Feedback to request help.');
         setShowDeleteConfirm(false);
     };
 
@@ -55,26 +39,20 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({ onClos
             return;
         }
 
-        if (passwordForm.newPassword.length < 6) {
-            toast.error("Password must be at least 6 characters");
+        if (passwordForm.newPassword.length < 8) {
+            toast.error("Password must be at least 8 characters");
             return;
         }
 
         setIsSavingPassword(true);
         try {
-            // Simulate API call delay
-            await new Promise(resolve => setTimeout(resolve, 1500));
-
-            // Update user with new password timestamp
-            await updateCurrentUser({
-                passwordLastChanged: new Date().toISOString()
-            });
-
+            const result = await account.changePassword(passwordForm.currentPassword, passwordForm.newPassword);
+            if (currentUser) login({ ...currentUser, ...result, accountSession: localStorage.getItem('velvii_account_session') || undefined });
             toast.success("Password updated successfully!");
             setShowChangePassword(false);
             setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
         } catch (error) {
-            toast.error("Failed to update password");
+            toast.error(error.response?.data?.error || "Failed to update password");
         } finally {
             setIsSavingPassword(false);
         }
@@ -145,17 +123,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({ onClos
                             <ChevronLeft className="w-5 h-5 text-gray-400 rotate-180" />
                         </button>
 
-                        <ToggleItem
-                            icon={<Shield className="w-5 h-5" />}
-                            iconBg="bg-green-500"
-                            title="Two-Factor Authentication"
-                            subtitle="Add an extra layer of security"
-                            value={twoFactor}
-                            onChange={(val) => {
-                                setTwoFactor(val);
-                                saveSettings({ twoFactor: val });
-                            }}
-                        />
+                        <p className="p-4 text-sm text-gray-500">Two-factor authentication isn’t available yet.</p>
                     </div>
                 </div>
 
@@ -171,7 +139,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({ onClos
                                 <span className="text-gray-900 font-medium">Google</span>
                             </div>
                             <span className="px-3 py-1 bg-gray-100 text-gray-500 text-sm rounded-full">
-                                Connected
+                                Status unavailable
                             </span>
                         </div>
                         <div className="p-4 flex items-center justify-between">
