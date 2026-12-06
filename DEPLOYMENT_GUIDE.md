@@ -110,3 +110,7 @@ Set a long random `ACCOUNT_SESSION_SECRET` on the backend and share it across in
 Point `VITE_API_URL` to `http://localhost:3001/api` and `VITE_SOCKET_URL` to `http://localhost:3001` when testing the local stack. Use a disposable database for write tests. Check the Atlas connection separately before changing `MONGO_URI` to a shared database.
 
 Set Cloudinary, Gemini, VAPID, and session secrets on the backend only. The frontend receives the public Google OAuth client ID, the EmailJS public settings, and `VITE_PUBLIC_VAPID_KEY`. Keep private credentials out of every `VITE_` variable. Configure Google OAuth with the frontend origin for each environment. Use newly rotated credentials for deployment.
+
+### Google sign-in
+
+Use the same Google web OAuth client ID for `VITE_GOOGLE_CLIENT_ID` on the frontend and `GOOGLE_CLIENT_ID` on the backend. Add each browser origin to the OAuth client's authorized JavaScript origins, including the local development origin if you test a real local sign-in. The browser sends an ID token to Velvii, and the backend checks its audience and verified email before creating a session. Native Capacitor builds need a native Google sign-in integration.

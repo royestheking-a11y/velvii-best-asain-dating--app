@@ -1,3 +1,4 @@
+const { randomBytes } = require('node:crypto');
 const { withAccountSession } = require('../utils/accountSession');
 const { passwordMatches } = require('../utils/passwords');
 const express = require('express');
@@ -8,87 +9,68 @@ const { cloudinary } = require('../config/cloudinary');
 const { OAuth2Client } = require('google-auth-library');
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-// Google Login
+// Google Identity Services returns a signed ID token.
 router.post('/google', async (req, res) => {
+    const audience = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!audience) return res.status(503).json({ error: 'Google sign-in is not configured on the server.' });
+    const { credential } = req.body;
+    if (typeof credential !== 'string' || !credential) {
+        return res.status(400).json({ error: 'A Google sign-in credential is required.' });
+    }
+
+    let identity;
     try {
-        const { credential, accessToken } = req.body;
-        let email, name, picture, googleId;
-
-        if (credential) {
-            // Old way: ID Token
-            const ticket = await client.verifyIdToken({
-                idToken: credential,
-                audience: process.env.GOOGLE_CLIENT_ID
-            });
-            const payload = ticket.getPayload();
-            email = payload.email;
-            name = payload.name;
-            picture = payload.picture;
-            googleId = payload.sub;
-        } else if (accessToken) {
-            // New way: Access Token (from custom UI)
-            // Fetch user info from Google
-            const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-                headers: { Authorization: `Bearer ${accessToken}` }
-            });
-
-            if (!userInfoRes.ok) throw new Error('Failed to fetch user info');
-
-            const userInfo = await userInfoRes.json();
-            email = userInfo.email;
-            name = userInfo.name;
-            picture = userInfo.picture;
-            googleId = userInfo.sub;
-        } else {
-            return res.status(400).json({ error: 'No token provided' });
-        }
-
-        let user = await User.findOne({ email: email.toLowerCase() });
-
-        if (!user) {
-            // Create New User
-            let finalPhoto = picture; // Default to Google URL (or undefined)
-
-            // Only attempt upload if we actually have a picture URL
-            if (picture) {
-                try {
-                    // Upload Google photo to Cloudinary for persistence
-                    const uploadRes = await cloudinary.uploader.upload(picture, {
-                        folder: 'velvii/users',
-                        resource_type: 'image'
-                    });
-                    finalPhoto = uploadRes.secure_url;
-                } catch (uploadError) {
-                    console.error("Failed to upload Google photo to Cloudinary, falling back to original URL", uploadError);
-                }
-            }
-
-            user = new User({
-                email: email.toLowerCase(),
-                // Use timestamp to ensure uniqueness (virtually zero collision chance)
-                username: email.split('@')[0].substring(0, 10) + Date.now().toString().slice(-6),
-                fullName: name,
-                password: googleId,
-                photos: finalPhoto ? [finalPhoto] : [], // Handle case where no photo exists
-                isVerified: true,
-                isProfileComplete: false,
-                dateOfBirth: '2000-01-01',
-                gender: undefined, // Force user to set this in onboarding
-                interestedIn: undefined, // Force user to set this in onboarding
-                location: undefined // Force user to set this in onboarding
-            });
-            await user.save();
-        } else {
-            user.lastActive = new Date();
-            user.isOnline = true;
-            await user.save();
-        }
-
-        res.json(withAccountSession(user));
-
+        const ticket = await client.verifyIdToken({ idToken: credential, audience });
+        identity = ticket.getPayload();
     } catch (error) {
-        console.error("Google Auth Error:", error);
-        res.status(401).json({ error: 'Invalid Google Token' });
+        const providerStatus = error.response?.status;
+        if (error.code || providerStatus >= 500) {
+            return res.status(503).json({ error: 'Google sign-in is temporarily unavailable.' });
+        }
+        return res.status(401).json({ error: 'Google could not verify this sign-in. Please try again.' });
+    }
+
+    if (!identity?.email || !identity.sub || identity.email_verified !== true) {
+        return res.status(401).json({ error: 'Sign in with a Google account that has a verified email.' });
+    }
+
+    const email = identity.email.toLowerCase();
+    try {
+        let user = await User.findOne({ googleSubject: identity.sub });
+        if (!user) {
+            user = await User.findOne({ email });
+            if (user) {
+                const authoritativeEmail = email.endsWith('@gmail.com') || Boolean(identity.hd);
+                const legacyGoogleAccount = user.password === identity.sub;
+                if (user.googleSubject || (!authoritativeEmail && !legacyGoogleAccount)) {
+                    return res.status(409).json({ error: 'This email already has a Velvii account. Sign in with your password.' });
+                }
+                user.googleSubject = identity.sub;
+                if (legacyGoogleAccount) user.password = randomBytes(32).toString('hex');
+            } else {
+                user = new User({
+                    email,
+                    googleSubject: identity.sub,
+                    username: email.split('@')[0].substring(0, 10) + randomBytes(5).toString('hex'),
+                    fullName: identity.name || email.split('@')[0],
+                    password: randomBytes(32).toString('hex'),
+                    photos: identity.picture ? [identity.picture] : [],
+                    isProfileComplete: false,
+                    dateOfBirth: '2000-01-01',
+                });
+            }
+        }
+
+        user.lastActive = new Date();
+        user.isOnline = true;
+        await user.save();
+        res.json(withAccountSession(user));
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({ error: 'The account changed during sign-in. Please try again.' });
+        }
+        console.error('Google account sign-in failed', { name: error.name, code: error.code });
+        res.status(503).json({ error: 'Google was verified, but Velvii could not access your account. Please try again.' });
     }
 });
 
@@ -133,8 +115,9 @@ router.post('/signup', async (req, res) => {
             }
         }
 
+        const { googleSubject, isAdmin, isPremium, premiumUntil, isVerified, ...profile } = req.body;
         const userData = {
-            ...req.body,
+            ...profile,
             photos: processedPhotos.length > 0 ? processedPhotos : req.body.photos
         };
 

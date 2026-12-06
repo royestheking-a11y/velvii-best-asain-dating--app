@@ -503,3 +503,6 @@ label.velvii-signup-consent { display: flex; align-items: center; gap: 10px; min
 .profile-service.profile-likes-card:hover { background: linear-gradient(115deg, #ffe6d8, #ffd1c7); }
 .profile-service.profile-likes-card .profile-service-icon { background: #ffd1bd; color: #982f2d; }
 .profile-service.profile-likes-card small, .profile-service.profile-likes-card > svg { color: #783930; }
+
+.google-signin { display: flex; justify-content: center; min-height: 42px; }
+.google-signin-disabled { min-height: 42px; width: 100%; color: #715e62; background: #fff; border: 1px solid #e7d6d3; border-radius: 10px; opacity: .65; }

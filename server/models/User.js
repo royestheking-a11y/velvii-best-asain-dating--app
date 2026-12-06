@@ -5,6 +5,7 @@ const userSchema = new mongoose.Schema({
     password: { type: String, required: true },
     fullName: { type: String, required: true },
     username: { type: String, required: true, unique: true },
+    googleSubject: { type: String, unique: true, sparse: true },
     passwordLastChanged: Date,
     dateOfBirth: { type: String, required: true },
     age: { type: Number },
@@ -85,6 +86,7 @@ userSchema.set('toJSON', {
     versionKey: false,
     transform: (doc, ret) => {
         delete ret._id;
+        delete ret.googleSubject;
         delete ret.password; // Don't return password
         return ret;
     }

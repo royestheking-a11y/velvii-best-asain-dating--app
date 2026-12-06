@@ -131,7 +131,7 @@ const { deleteFromCloudinary } = require('../utils/cloudinaryHelper');
 // Update user
 router.put('/:id', async (req, res) => {
     try {
-        if (['password', 'passwordLastChanged'].some(key => Object.hasOwn(req.body, key))) {
+        if (['password', 'passwordLastChanged', 'googleSubject'].some(key => Object.hasOwn(req.body, key))) {
             return res.status(400).json({ error: 'Use Account & Security to change your password.' });
         }
         // CLEANUP: Check for removed photos
