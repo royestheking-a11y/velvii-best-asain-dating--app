@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from '@/contexts/AuthContext';
 import api from '@/services/api';
+import { setPendingGoogleCredential } from './googleOnboarding';
 
 export default function GoogleLoginButton({ disabled = false }: { disabled?: boolean }) {
     const { login } = useAuth();
@@ -30,6 +31,12 @@ export default function GoogleLoginButton({ disabled = false }: { disabled?: boo
                     }
                     try {
                         const { data } = await api.post('/auth/google', { credential });
+                        if (data.needsProfile) {
+                            setPendingGoogleCredential(credential);
+                            navigate('/onboarding', { replace: true });
+                            return;
+                        }
+                        setPendingGoogleCredential(undefined);
                         login(data);
                         navigate(data.isProfileComplete === false ? '/onboarding' : '/app', { replace: true });
                     } catch (error) {

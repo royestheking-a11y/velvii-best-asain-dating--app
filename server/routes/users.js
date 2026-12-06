@@ -1,3 +1,4 @@
+const { getAdultAge } = require('../utils/age');
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
@@ -129,10 +130,21 @@ const { deleteFromCloudinary } = require('../utils/cloudinaryHelper');
 // ... 
 
 // Update user
-router.put('/:id', async (req, res) => {
+router.put('/:id', (req, res, next) => {
+    if (!Object.hasOwn(req.body, 'dateOfBirth') && !Object.hasOwn(req.body, 'isProfileComplete')) return next();
+    requireAccountSession(req, res, () => req.accountId === req.params.id ? next() : res.sendStatus(403));
+}, async (req, res) => {
     try {
         if (['password', 'passwordLastChanged', 'googleSubject'].some(key => Object.hasOwn(req.body, key))) {
             return res.status(400).json({ error: 'Use Account & Security to change your password.' });
+        }
+        if (Object.hasOwn(req.body, 'isProfileComplete') && typeof req.body.isProfileComplete !== 'boolean') {
+            return res.status(400).json({ error: 'Profile completion must be a boolean.' });
+        }
+        if (Object.hasOwn(req.body, 'dateOfBirth') || req.body.isProfileComplete === true) {
+            const age = getAdultAge(req.body.dateOfBirth);
+            if (age === null) return res.status(400).json({ error: 'Enter a valid birthday. You must be 18 or older.' });
+            req.body.age = age;
         }
         // CLEANUP: Check for removed photos
         if (req.body.photos) {

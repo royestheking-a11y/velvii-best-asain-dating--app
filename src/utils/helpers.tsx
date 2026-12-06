@@ -21,6 +21,16 @@ export const calculateAge = (dateOfBirth: string): number => {
   return age;
 };
 
+// Compare calendar dates without the browser's timezone shifting the birthday.
+export const getAdultAge = (value: string, today = new Date()): number | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const birthday = new Date(value + 'T00:00:00Z');
+  if (!Number.isFinite(birthday.getTime()) || birthday.toISOString().slice(0, 10) !== value) return null;
+  const years = today.getUTCFullYear() - birthday.getUTCFullYear();
+  const age = years - Number(today.toISOString().slice(5, 10) < value.slice(5, 10));
+  return age >= 18 ? age : null;
+};
+
 // Calculate distance between two coordinates (Haversine formula)
 export const calculateDistance = (
   lat1: number,

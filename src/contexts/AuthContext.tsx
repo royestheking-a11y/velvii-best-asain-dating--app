@@ -1,3 +1,4 @@
+import { accountRequest } from '@/services/api';
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User } from '@/types';
 import api from '@/services/api';
@@ -121,7 +122,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const updateCurrentUser = async (updates: Partial<User>) => {
     if (currentUser && currentUser.id) {
-      const { data } = await api.put<User>(`/users/${currentUser.id}`, updates);
+      const { data } = await api.put<User>(`/users/${currentUser.id}`, updates, accountRequest());
       setCurrentUser(previous => {
         if (previous?.id !== currentUser.id) return previous;
         const updated = { ...previous, ...updates, ...data };

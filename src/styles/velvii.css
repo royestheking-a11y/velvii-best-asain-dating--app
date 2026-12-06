@@ -506,3 +506,19 @@ label.velvii-signup-consent { display: flex; align-items: center; gap: 10px; min
 
 .google-signin { display: flex; justify-content: center; min-height: 42px; }
 .google-signin-disabled { min-height: 42px; width: 100%; color: #715e62; background: #fff; border: 1px solid #e7d6d3; border-radius: 10px; opacity: .65; }
+
+.onboarding-form fieldset { margin: 14px 0; padding: 0; border: 0; min-width: 0; }
+.onboarding-form legend, .onboarding-form .onboarding-label { font-size: 14px; font-weight: 750; }
+.onboarding-form .onboarding-label { display: flex; align-items: center; gap: 6px; }
+.onboarding-label svg, .onboarding-age svg { color: #a13b31; flex: none; }
+.onboarding-age, .onboarding-error { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 13px; }
+.onboarding-age { color: var(--login-muted); }
+.onboarding-error { color: #912b24; }
+.onboarding-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-top: 6px; }
+.onboarding-choices label { position: relative; }
+.onboarding-choices input { position: absolute; opacity: 0; }
+.onboarding-choices span, .onboarding-location { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; border-radius: 12px; border: 1px solid #e7d6d3; background: #fff; color: #462830; padding: 4px; font-size: 14px; cursor: pointer; }
+.onboarding-choices input:checked + span { background: #ffe9df; border-color: #a13b31; color: #843a31; }
+.onboarding-choices input:focus-visible + span { outline: 2px solid #913e36; outline-offset: 2px; }
+.onboarding-location { width: 100%; margin-top: 6px; }
+.onboarding-location:disabled { opacity: .6; cursor: default; }

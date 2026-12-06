@@ -6,7 +6,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import emailjs from '@emailjs/browser';
 import { useAuth } from '@/contexts/AuthContext';
 import { auth as authApi, upload as uploadApi } from '@/services/api';
-import { compressImage, generateVelviiId, calculateAge } from '@/utils/helpers';
+import { compressImage, generateVelviiId, getAdultAge } from '@/utils/helpers';
 import { LocationService } from '@/utils/location';
 import { getAllUsers } from '@/utils/storage';
 import { OtpInput } from '@/components/ui/OtpInput';
@@ -210,8 +210,8 @@ export const RegistrationFlow: React.FC = () => {
     }
 
     // Step 3: DOB
-    if (step === 3 && !data.dateOfBirth) {
-      toast.error('Please select your date of birth');
+    if (step === 3 && getAdultAge(data.dateOfBirth) === null) {
+      toast.error('Enter a valid birthday. You must be 18 or older.');
       return;
     }
 
@@ -235,9 +235,8 @@ export const RegistrationFlow: React.FC = () => {
   };
 
   const handleCompleteRegistration = async () => {
-    const birthDate = new Date(data.dateOfBirth);
-    const age = new Date().getFullYear() - birthDate.getFullYear();
-    if (age < 18) {
+    const age = getAdultAge(data.dateOfBirth);
+    if (age === null) {
       toast.error('You must be at least 18 years old to use Velvii');
       return;
     }
@@ -251,7 +250,7 @@ export const RegistrationFlow: React.FC = () => {
         fullName: data.fullName,
         username: data.username,
         dateOfBirth: data.dateOfBirth,
-        age: calculateAge(data.dateOfBirth),
+        age,
         gender: data.gender,
         interestedIn: data.interestedIn,
         photos: data.photos,

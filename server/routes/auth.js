@@ -1,3 +1,4 @@
+const { getAdultAge } = require('../utils/age');
 const { randomBytes } = require('node:crypto');
 const { withAccountSession } = require('../utils/accountSession');
 const { passwordMatches } = require('../utils/passwords');
@@ -48,6 +49,18 @@ router.post('/google', async (req, res) => {
                 user.googleSubject = identity.sub;
                 if (legacyGoogleAccount) user.password = randomBytes(32).toString('hex');
             } else {
+                const profile = req.body.profile;
+                if (!profile) return res.json({ needsProfile: true });
+                const { dateOfBirth, gender, interestedIn, location } = profile;
+                const age = getAdultAge(dateOfBirth);
+                if (age === null) return res.status(400).json({ error: 'Enter a valid birthday. You must be 18 or older.' });
+                const coords = location?.coordinates;
+                if (!['male', 'female', 'other'].includes(gender) || !['men', 'women', 'everyone'].includes(interestedIn) ||
+                    typeof location?.city !== 'string' || !location.city.trim() || typeof location?.country !== 'string' ||
+                    !location.country.trim() || !Number.isFinite(coords?.lat) || !Number.isFinite(coords?.lng) ||
+                    Math.abs(coords.lat) > 90 || Math.abs(coords.lng) > 180) {
+                    return res.status(400).json({ error: 'Complete your discovery preferences and location.' });
+                }
                 user = new User({
                     email,
                     googleSubject: identity.sub,
@@ -55,8 +68,8 @@ router.post('/google', async (req, res) => {
                     fullName: identity.name || email.split('@')[0],
                     password: randomBytes(32).toString('hex'),
                     photos: identity.picture ? [identity.picture] : [],
-                    isProfileComplete: false,
-                    dateOfBirth: '2000-01-01',
+                    isProfileComplete: true,
+                    dateOfBirth, age, gender, interestedIn, location,
                 });
             }
         }
@@ -78,6 +91,8 @@ router.post('/google', async (req, res) => {
 router.post('/signup', async (req, res) => {
     try {
         const { email, username, photos } = req.body;
+        const age = getAdultAge(req.body.dateOfBirth);
+        if (age === null) return res.status(400).json({ error: 'Enter a valid birthday. You must be 18 or older.' });
 
         // Check existing
         const existingUser = await User.findOne({
@@ -118,6 +133,7 @@ router.post('/signup', async (req, res) => {
         const { googleSubject, isAdmin, isPremium, premiumUntil, isVerified, ...profile } = req.body;
         const userData = {
             ...profile,
+            age,
             photos: processedPhotos.length > 0 ? processedPhotos : req.body.photos
         };
 

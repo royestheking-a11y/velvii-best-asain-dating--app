@@ -316,7 +316,7 @@ export const upload = {
 export default api;
 
 
-const accountRequest = () => ({
+export const accountRequest = () => ({
     headers: { Authorization: `Bearer ${localStorage.getItem('velvii_account_session') ?? ''}` }
 });
 

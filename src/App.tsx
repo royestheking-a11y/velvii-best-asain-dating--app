@@ -128,13 +128,13 @@ export default function App() {
                     <Route path="/" element={<LandingPage />} />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/signup" element={<SignupPage />} />
+                    <Route path="/onboarding" element={<OnboardingPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                     <Route path="/preview" element={<SwipePreview />} />
                     <Route path="/preview/vip" element={<PremiumPage preview />} />
                     <Route element={<div className="velvii-auth"><aside aria-hidden="true" className="velvii-auth-photo" /><main className="velvii-auth-body"><Outlet /></main></div>}>
                         <Route path="/onboarding/register" element={<RegistrationFlow />} />
                         <Route path="/onboarding/profile" element={<ProfileSetup />} />
-                        <Route path="/onboarding" element={<OnboardingPage />} />
                     </Route>
 
                     {/* Protected Main App Routes */}

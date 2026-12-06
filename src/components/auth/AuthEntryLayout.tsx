@@ -3,10 +3,11 @@ import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { VelviiWordmark } from '../layout/VelviiWordmark';
 
-export function AuthEntryLayout({ title, description, children, backTo = "/", backLabel = "Back to home" }: {
+export function AuthEntryLayout({ title, description, children, onBack, backTo = "/", backLabel = "Back to home" }: {
   title: string;
   description: string;
   children: ReactNode;
+  onBack?: () => void;
   backTo?: string;
   backLabel?: string;
 }) {
@@ -19,7 +20,9 @@ export function AuthEntryLayout({ title, description, children, backTo = "/", ba
 
       <div className="velvii-login-panel">
         <div className="velvii-login-form">
-          <Link to={backTo} className="velvii-login-back"><ArrowLeft size={18} aria-hidden="true" /> {backLabel}</Link>
+          {onBack
+            ? <button type="button" onClick={onBack} className="velvii-login-back"><ArrowLeft size={18} aria-hidden="true" /> {backLabel}</button>
+            : <Link to={backTo} className="velvii-login-back"><ArrowLeft size={18} aria-hidden="true" /> {backLabel}</Link>}
           <header>
             <h1>{title}</h1>
             <p>{description}</p>
