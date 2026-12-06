@@ -480,9 +480,20 @@ label.velvii-signup-consent { display: flex; align-items: center; gap: 10px; min
 }
 
 .owned-profile-view { padding-inline: clamp(12px, 3vw, 24px); background: #fff6f1; color: #301e24; }
-.owned-profile-hero { height: clamp(280px, 48dvh, 480px); margin-top: 12px; overflow: hidden; border-radius: 20px; background: #ffe1d2; }
-.owned-profile-photo { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 23%; }
+.owned-profile-hero, .owned-profile-content { width: 100%; max-width: 760px; margin-inline: auto; }
+.owned-profile-hero { height: clamp(340px, 65dvh, 650px); margin-top: 16px; overflow: hidden; border-radius: 20px; background: radial-gradient(ellipse at center, #63444a, #2f2027 78%); }
+.owned-profile-photo { display: block; width: 100%; height: 100%; object-fit: contain; }
+.owned-profile-scrim { position: absolute; inset: 0; z-index: 10; background: linear-gradient(to bottom, #21151c80, transparent 16%, transparent 76%, #21151ce8); }
+.owned-profile-gallery { position: absolute; inset: 50% 12px auto; transform: translateY(-50%); display: flex; align-items: center; justify-content: space-between; z-index: 25; pointer-events: none; }
+.owned-profile-gallery button, .owned-profile-gallery span { display: grid; place-items: center; color: white; background: #21151cc9; border-radius: 999px; }
+.owned-profile-gallery button { width: 44px; height: 44px; cursor: pointer; pointer-events: auto; }
+.owned-profile-gallery button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.owned-profile-gallery span { position: absolute; top: 100%; left: 50%; transform: translate(-50%, 8px); padding: 4px 10px; font-size: 13px; }
 .owned-profile-content { position: relative; margin-top: 15px; padding-bottom: 26px; }
+.velvii-settings-screen { max-width: 800px; margin-inline: auto; box-shadow: 0 0 0 100vmax #fff6f1; }
+@media (max-width: 600px) {
+  .owned-profile-hero { height: clamp(340px, 60dvh, 560px); }
+}
 .owned-profile-likes { margin-top: 10px; }
 .owned-profile-interest { padding: 6px 12px; background: #ffebe0; border: 1px solid #eedbd2; color: #883a30; border-radius: 20px; font-size: 13px; font-weight: 650; }
 
@@ -522,3 +533,50 @@ label.velvii-signup-consent { display: flex; align-items: center; gap: 10px; min
 .onboarding-choices input:focus-visible + span { outline: 2px solid #913e36; outline-offset: 2px; }
 .onboarding-location { width: 100%; margin-top: 6px; }
 .onboarding-location:disabled { opacity: .6; cursor: default; }
+
+.settings-confirm-overlay { position: fixed; inset: 0; z-index: 80; background: #25171db3; backdrop-filter: blur(4px); }
+.settings-confirm { position: fixed; z-index: 81; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 24px; background: #fffaf7; color: #301e24; border: 1px solid #eedbd2; border-radius: 24px; box-shadow: 0 24px 60px #25171d45; text-align: center; }
+.settings-confirm-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 14px; border-radius: 16px; background: #ffe7df; color: #a32f36; }
+.settings-confirm h2 { font-size: 22px; font-weight: 750; }
+.settings-confirm p { margin-top: 8px; font-size: 14px; color: #705861; }
+.settings-confirm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+.settings-confirm-actions button { padding-inline: 8px; }
+.settings-confirm-actions .velvii-primary { background: #aa303c; }
+.settings-confirm-actions .velvii-primary:hover { background: #8e2833; }
+
+.relationship-settings { max-width: 600px; margin-inline: auto; padding: 24px 16px max(24px, env(safe-area-inset-bottom)); color: #301e24; }
+.relationship-settings legend { margin-bottom: 14px; font-weight: 650; }
+.relationship-choices { display: grid; gap: 10px; }
+.relationship-choice { position: relative; display: grid; grid-template-columns: 24px 1fr 18px; align-items: center; gap: 10px; min-height: 68px; padding: 12px; background: #fffaf7; border: 1px solid #eedbd2; border-radius: 14px; font-size: 15px; font-weight: 650; cursor: pointer; }
+.relationship-choice input { position: absolute; opacity: 0; }
+.relationship-choice svg { color: #a33a30; }
+.relationship-choice:has(input:checked) { border-color: #bd5647; background: #ffe9dd; }
+.relationship-choice:has(input:focus-visible) { outline: 2px solid #a33a30; outline-offset: 2px; }
+.relationship-check { visibility: hidden; }
+.relationship-choice:has(input:checked) .relationship-check { visibility: visible; }
+.relationship-settings > button { width: 100%; margin-top: 18px; }
+@media (min-width: 560px) {
+  .relationship-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.velvii-skeleton { background-color: #f1e3de; background-image: linear-gradient(105deg, transparent 20%, #fff9f5c7 48%, transparent 76%); background-size: 220% 100%; animation: velvii-skeleton-shimmer 1.7s ease-in-out infinite; }
+@keyframes velvii-skeleton-shimmer { from { background-position: 115% 0; } to { background-position: -115% 0; } }
+@media (prefers-reduced-motion: reduce) { .velvii-skeleton { animation: none; background-image: none; } }
+.discover-placeholder { min-height: 0; display: flex; flex-direction: column; justify-content: end; gap: 9px; padding: 18px; border: 1px solid #eddbd3; border-radius: 24px; }
+.discover-placeholder > span { width: 42%; height: 24px; border-radius: 7px; background: #dec7c0; }
+.discover-placeholder > span + span { width: 25%; height: 12px; }
+.discover-placeholder-actions { min-height: clamp(66px, 10dvh, 88px); display: flex; align-items: center; justify-content: center; gap: 12px; }
+.discover-placeholder-actions > span { width: 42px; height: 42px; border-radius: 50%; }
+.discover-placeholder-actions > span:nth-child(even) { width: 52px; height: 52px; }
+.matches-placeholder-new, .matches-placeholder-messages { padding: 16px; }
+.matches-placeholder-new { border-bottom: 1px solid #f3e8e3; }
+.matches-placeholder-heading { width: 105px; height: 13px; margin-bottom: 16px; border-radius: 5px; }
+.matches-placeholder-avatars { display: flex; gap: 16px; overflow: hidden; }
+.matches-placeholder-avatars > div { flex: 0 0 64px; display: grid; justify-items: center; gap: 8px; }
+.matches-placeholder-avatars span:first-child, .matches-placeholder-row > span { display: block; width: 64px; height: 64px; border-radius: 50%; }
+.matches-placeholder-avatars span:last-child { width: 40px; height: 10px; border-radius: 4px; }
+.matches-placeholder-row { display: flex; gap: 16px; align-items: center; padding: 12px 16px; }
+.matches-placeholder-row > span { flex: 0 0 64px; }
+.matches-placeholder-row > div { width: min(66%, 280px); }
+.matches-placeholder-row > div span { display: block; height: 13px; margin: 8px 0; border-radius: 5px; }
+.matches-placeholder-row > div span:first-child { width: 60%; }

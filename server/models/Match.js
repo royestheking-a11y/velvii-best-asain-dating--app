@@ -19,4 +19,7 @@ matchSchema.set('toJSON', {
     }
 });
 
+matchSchema.index({ user1Id: 1 });
+matchSchema.index({ user2Id: 1 });
+
 module.exports = mongoose.model('Match', matchSchema);

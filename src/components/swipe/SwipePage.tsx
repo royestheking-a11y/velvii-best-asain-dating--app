@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { User } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
-import { users as usersApi, actions as actionsApi, matches as matchesApi } from '@/services/api';
+import { users as usersApi, actions as actionsApi } from '@/services/api';
 import { calculateAge, calculateDistance } from '@/utils/helpers';
 import { UserCard } from './UserCard';
 import { MatchModal } from './MatchModal';
@@ -89,26 +89,11 @@ export const SwipePage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Parallelize Fetching for Performance
-      const [allUsers, mySwipes, myMatches] = await Promise.all([
-        usersApi.getAll(),
-        actionsApi.getSwipes(currentUser.id),
-        matchesApi.getAll(currentUser.id) // Fetch existing matches
-      ]);
-
-      const swipedUserIds = new Set(mySwipes.map((s: any) => s.targetUserId));
-
-      // Explicitly add Matched Users to swiped list (Double safety)
-      // Matches structure usually has { user: { id: ... } } or similar depending on API
-      myMatches.forEach((m: any) => {
-        if (m.user && (m.user.id || m.user._id)) {
-          swipedUserIds.add(m.user.id || m.user._id);
-        }
-      });
+      const allUsers = await usersApi.getDiscovery(currentUser.id);
 
       const activeSince = Date.now() - 86400000;
       const filteredRealUsers = allUsers.filter(user => {
-        if (user.id === currentUser.id || swipedUserIds.has(user.id)) return false;
+        if (user.id === currentUser.id) return false;
         if (filters.gender !== 'everyone' && filters.gender !== user.gender) return false;
         if (filters.verifiedOnly && !user.isVerified) return false;
         if (filters.onlineNow && (user.settings?.privacy?.showLastActive === false ||
@@ -305,7 +290,17 @@ export const SwipePage: React.FC = () => {
       <div className="velvii-discover-body">
         <div className="velvii-discover-content">
           {isLoading ? (
-            <p role="status" className="velvii-loading">Finding profiles…</p>
+            <div className="velvii-deck" role="status">
+              <span className="sr-only">Finding profiles…</span>
+              <div className="swipe-card-layout" aria-hidden="true">
+                <div className="velvii-skeleton discover-placeholder">
+                  <span /><span />
+                </div>
+                <div className="discover-placeholder-actions">
+                  {[0, 1, 2, 3].map(index => <span key={index} className="velvii-skeleton" />)}
+                </div>
+              </div>
+            </div>
           ) : hasMore ? (
             <div className="velvii-deck">
               <AnimatePresence custom={{ direction: swipeDirection }}>

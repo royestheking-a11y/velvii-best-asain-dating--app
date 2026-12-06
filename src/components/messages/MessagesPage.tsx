@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search, Trash2, Phone, PhoneIncoming, CheckCircle2, XCircle, Image as ImageIcon, Flame } from 'lucide-react';
 import { motion } from 'motion/react';
 import { User, Match } from '@/types';
@@ -20,14 +20,25 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [whoLikesYouCount, setWhoLikesYouCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const loadVersion = useRef(0);
+  const userId = currentUser?.id;
+  const hasMatches = newMatches.length > 0 || conversations.length > 0;
+  const showSkeleton = loading && !hasMatches;
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!currentUser) return;
-    loadData();
+    if (!userId) return;
+    setNewMatches([]);
+    setConversations([]);
+    setWhoLikesYouCount(0);
+    void loadData();
     window.addEventListener('velvii-match-updated', loadData);
-    return () => window.removeEventListener('velvii-match-updated', loadData);
-  }, [currentUser]);
+    return () => {
+      loadVersion.current++;
+      window.removeEventListener('velvii-match-updated', loadData);
+    };
+  }, [userId]);
 
   // Handle Socket Updates - Real-time message updates from OTHER users
   useEffect(() => {
@@ -123,15 +134,17 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
   };
 
   const loadData = async () => {
-    if (!currentUser) return;
-    try {
-      setLoading(true);
-      // 1. Load Matches (Rich object from new backend route)
-      const matchesData: any[] = await apiMatches.getAll(currentUser.id);
+    if (!userId) return;
+    const request = ++loadVersion.current;
+    setLoading(true);
+    setLoadError(false);
+    void apiActions.getLikes(userId).then(likes => {
+      if (request === loadVersion.current) setWhoLikesYouCount(likes.length);
+    }).catch(error => console.error('Failed to load incoming likes', error));
 
-      // 2. Load Likes (Who Likes Me)
-      const likesData = await apiActions.getLikes(currentUser.id);
-      setWhoLikesYouCount(likesData.length);
+    try {
+      const matchesData = await apiMatches.getAll(userId);
+      if (request !== loadVersion.current) return;
 
       // Process Matches
       const validMatches = matchesData.filter(m => m.user);
@@ -148,9 +161,11 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
       setNewMatches(newMatchesList);
       setConversations(conversationsList);
     } catch (error) {
+      if (request !== loadVersion.current) return;
+      setLoadError(true);
       console.error("Failed to load messages", error);
     } finally {
-      setLoading(false);
+      if (request === loadVersion.current) setLoading(false);
     }
   };
 
@@ -207,6 +222,12 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
 
       {/* Content - Scrollable Area */}
       <div className="flex-1 overflow-y-auto pb-6 scrollbar-hide">
+        {showSkeleton && <MatchesSkeleton />}
+        {loadError && (
+          <div role="status" className="mx-4 mt-4 rounded-xl bg-orange-50 p-4 text-sm">
+            Couldn’t load matches. <button type="button" className="velvii-text-button" onClick={loadData}>Try again</button>
+          </div>
+        )}
 
         {/* Who Likes You */}
         {whoLikesYouCount > 0 && (
@@ -267,7 +288,7 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
 
         {/* Conversations Section */}
         <div className="p-0">
-          {(filteredConversations.length > 0 || (filteredNewMatches.length === 0 && !searchQuery)) && (
+          {!showSkeleton && !loadError && (filteredConversations.length > 0 || (filteredNewMatches.length === 0 && !searchQuery)) && (
             <h2 className="px-6 pt-4 pb-2 text-xs font-bold text-gray-900 uppercase tracking-wider">Messages</h2>
           )}
 
@@ -348,7 +369,7 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
             );
           })}
 
-          {filteredConversations.length === 0 && filteredNewMatches.length === 0 && (
+          {!showSkeleton && !loadError && filteredConversations.length === 0 && filteredNewMatches.length === 0 && (
             <div className="flex flex-col items-center justify-center h-[60vh] text-center p-8">
               <motion.div
                 initial={{ opacity: 0, scale: 0.5 }}
@@ -356,11 +377,6 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
                 className="w-24 h-24 bg-orange-50 rounded-full flex items-center justify-center mb-6 relative"
               >
                 <div className="absolute inset-0 bg-orange-100 rounded-full animate-ping opacity-20" />
-                <img
-                  src="https://images.unsplash.com/photo-1518621736915-f3b1c41bfd00?q=80&w=3786&auto=format&fit=crop"
-                  alt="No Matches"
-                  className="w-full h-full object-cover rounded-full opacity-0"
-                /> {/* Preload hack if needed, or just use Icon */}
                 <Flame className="w-10 h-10 text-orange-500 relative z-10" />
               </motion.div>
 
@@ -409,3 +425,25 @@ export function MessagesPage({ compact = false }: { compact?: boolean }) {
     </div>
   );
 };
+const MatchesSkeleton = () => (
+  <div role="status" className="matches-placeholder">
+    <span className="sr-only">Loading matches…</span>
+    <div aria-hidden="true">
+      <div className="matches-placeholder-new">
+        <div className="velvii-skeleton matches-placeholder-heading" />
+        <div className="matches-placeholder-avatars">
+          {[0, 1, 2, 3].map(index => <div key={index}><span className="velvii-skeleton" /><span className="velvii-skeleton" /></div>)}
+        </div>
+      </div>
+      <div className="matches-placeholder-messages">
+        <div className="velvii-skeleton matches-placeholder-heading" />
+        {[0, 1, 2].map(index => (
+          <div key={index} className="matches-placeholder-row">
+            <span className="velvii-skeleton" />
+            <div><span className="velvii-skeleton" /><span className="velvii-skeleton" /></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);

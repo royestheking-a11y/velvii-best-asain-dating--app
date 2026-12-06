@@ -15,4 +15,6 @@ swipeActionSchema.set('toJSON', {
     }
 });
 
+swipeActionSchema.index({ userId: 1, targetUserId: 1 });
+
 module.exports = mongoose.model('SwipeAction', swipeActionSchema);

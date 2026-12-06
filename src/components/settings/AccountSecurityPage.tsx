@@ -65,7 +65,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({ onClos
         : 'No changes yet';
 
     return (
-        <div className="fixed inset-0 z-50 bg-white overflow-y-auto">
+        <div className="velvii-settings-screen fixed inset-0 z-50 bg-white overflow-y-auto">
             {/* Header */}
             <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
                 <button
@@ -149,7 +149,7 @@ export const AccountSecurityPage: React.FC<AccountSecurityPageProps> = ({ onClos
                                 </div>
                                 <span className="text-gray-900 font-medium">Facebook</span>
                             </div>
-                            <button className="text-orange-500 text-sm font-medium">Connect</button>
+                            <span className="text-gray-500 text-sm">Unavailable</span>
                         </div>
                     </div>
                 </div>

@@ -5,7 +5,8 @@ import {
   Shield, MessageCircle, Edit, HelpCircle, Share2, Info,
   LogOut, Crown, Bike, Plane
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
+import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { getFilterPreferences, setFilterPreferences } from '@/utils/storage';
@@ -36,7 +37,8 @@ export const SettingsPage: React.FC = () => {
   const [distance, setDistance] = useState(savedPrefs.maxDistance);
   const [ageRange, setAgeRange] = useState({ min: savedPrefs.ageRange[0], max: savedPrefs.ageRange[1] });
   const [activeSubPage, setActiveSubPage] = useState<'personalInfo' | 'privacy' | 'notifications' | 'showMe' | 'lookingFor' | 'dataStorage' | 'accountSecurity' | 'feedback' | 'switchAccount' | 'location' | 'help' | 'about' | null>(null);
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const discoveryGender = getFilterPreferences()?.gender ?? (currentUser?.interestedIn === 'men' ? 'male' : currentUser?.interestedIn === 'women' ? 'female' : 'everyone');
 
   // Save preferences when they change
   useEffect(() => {
@@ -56,13 +58,12 @@ export const SettingsPage: React.FC = () => {
 
   // Sync hideLastSeen from backend when currentUser loads
   useEffect(() => {
-    if (currentUser?.settings?.privacy?.showLastActive !== undefined) {
-      setHideLastSeen(!currentUser.settings.privacy.showLastActive);
-    }
+    setHideLastSeen(currentUser?.settings?.privacy?.showLastActive === false);
   }, [currentUser]);
 
-  const updatePrivacySettings = async (updates: any) => {
-    if (!currentUser) return;
+  const updatePrivacySettings = async (updates: { showLastActive: boolean; showOnlineStatus: boolean }) => {
+    if (!currentUser || savingPrivacy) return;
+    setSavingPrivacy(true);
     try {
       const currentSettings = currentUser.settings || {};
       const currentPrivacy = currentSettings.privacy || {};
@@ -76,18 +77,15 @@ export const SettingsPage: React.FC = () => {
           }
         }
       });
-      // toast.success('Privacy settings updated'); // Optional
     } catch (error) {
       setHideLastSeen(currentUser.settings?.privacy?.showLastActive === false);
       toast.error('Failed to update privacy settings');
+    } finally {
+      setSavingPrivacy(false);
     }
   };
 
   if (!currentUser) return null;
-
-  const handleSignOut = () => {
-    setShowLogoutConfirm(true);
-  };
 
   const confirmSignOut = () => {
     logout();
@@ -110,7 +108,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   if (activeSubPage === 'help' || activeSubPage === 'about') {
-    return <section className="velvii-detail-screen fixed inset-0 z-50 bg-white overflow-y-auto p-6">
+    return <section className="velvii-detail-screen velvii-settings-screen fixed inset-0 z-50 bg-white overflow-y-auto p-6">
       <button aria-label="Back to settings" onClick={() => setActiveSubPage(null)}><ChevronLeft /></button>
       <h1 className="text-xl font-bold my-4">{activeSubPage === 'help' ? 'Help' : 'About Velvii'}</h1>
       {activeSubPage === 'help' ? <>
@@ -164,11 +162,11 @@ export const SettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="velvii-detail-screen fixed inset-0 z-50 bg-white overflow-y-auto">
+    <div className="velvii-detail-screen velvii-settings-screen fixed inset-0 z-50 bg-white overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => navigate('/app/profile')}
           className="w-10 h-10 flex items-center justify-center"
         >
           <ChevronLeft className="w-6 h-6 text-gray-900" />
@@ -256,7 +254,7 @@ export const SettingsPage: React.FC = () => {
         <div className="px-4 py-4 border-b border-gray-100">
           <div className="flex items-center justify-between mb-1">
             <span className="text-gray-900">Expand Search Area</span>
-            <Toggle value={expandSearchArea} onChange={setExpandSearchArea} />
+            <Toggle label="Expand Search Area" value={expandSearchArea} onChange={setExpandSearchArea} />
           </div>
           <p className="text-sm text-gray-400">Automatically expand search radius</p>
         </div>
@@ -269,8 +267,7 @@ export const SettingsPage: React.FC = () => {
           <span className="text-gray-900">Show Me</span>
           <div className="flex items-center gap-2">
             <span className="text-orange-500 font-medium capitalize">
-              {currentUser.interestedIn === 'everyone' ? 'Everyone' :
-                currentUser.interestedIn === 'men' ? 'Men' : 'Women'}
+              {discoveryGender === 'male' ? 'Men' : discoveryGender === 'female' ? 'Women' : 'Everyone'}
             </span>
             <ChevronRight className="w-5 h-5 text-gray-400" />
           </div>
@@ -367,7 +364,7 @@ export const SettingsPage: React.FC = () => {
             {!currentUser.isPremium && (
               <div className="w-2 h-2 bg-orange-500 rounded-full" />
             )}
-            <Toggle value={verifiedOnly} onChange={handleVerifiedToggle} />
+            <Toggle label="Verified profiles only" value={verifiedOnly} onChange={handleVerifiedToggle} />
           </div>
         </div>
 
@@ -396,6 +393,8 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
           <Toggle
+            label="Hide Last Seen"
+            disabled={savingPrivacy}
             value={hideLastSeen}
             onChange={(val) => {
               if (currentUser.isPremium) {
@@ -462,7 +461,6 @@ export const SettingsPage: React.FC = () => {
           iconBg="bg-blue-500"
           label="Account & Security"
           subtitle="Linked Account Management"
-          hasNotification
           onClick={() => setActiveSubPage('accountSecurity')}
         />
       </div>
@@ -476,7 +474,6 @@ export const SettingsPage: React.FC = () => {
           iconBg="bg-red-500"
           label="Feedback"
           subtitle="Let us know about your experience on Velvii"
-          hasNotification
           onClick={() => setActiveSubPage('feedback')}
         />
 
@@ -523,23 +520,35 @@ export const SettingsPage: React.FC = () => {
           onClick={handleRestorePurchases}
           className="w-full py-4 bg-white rounded-xl text-orange-500 border border-gray-200"
         >
-          RESTORE PURCHASES
+          CHECK VIP MEMBERSHIP
         </button>
 
         <button
           onClick={handleSwitchAccount}
           className="w-full py-4 bg-white rounded-xl text-gray-900 border border-gray-200 flex items-center justify-center gap-2"
         >
-          <span>SWITCH ACCOUNT</span>
-          <div className="w-2 h-2 bg-orange-500 rounded-full" />
+          SWITCH ACCOUNT
         </button>
 
-        <button
-          onClick={handleSignOut}
-          className="w-full py-4 bg-white rounded-xl text-gray-900 border border-gray-200"
-        >
-          SIGN OUT
-        </button>
+        <AlertDialog.Root>
+          <AlertDialog.Trigger asChild>
+            <button type="button" className="w-full py-4 bg-white rounded-xl text-gray-900 border border-gray-200">
+              SIGN OUT
+            </button>
+          </AlertDialog.Trigger>
+          <AlertDialog.Portal>
+            <AlertDialog.Overlay className="settings-confirm-overlay" />
+            <AlertDialog.Content className="settings-confirm">
+              <div className="settings-confirm-icon"><LogOut size={24} aria-hidden="true" /></div>
+              <AlertDialog.Title>Sign out of Velvii?</AlertDialog.Title>
+              <AlertDialog.Description>You’ll need to log in again to use your account.</AlertDialog.Description>
+              <div className="settings-confirm-actions">
+                <AlertDialog.Cancel className="velvii-secondary">Cancel</AlertDialog.Cancel>
+                <AlertDialog.Action className="velvii-primary" onClick={confirmSignOut}>Sign out</AlertDialog.Action>
+              </div>
+            </AlertDialog.Content>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
       </div>
 
       {/* Version */}
@@ -548,57 +557,6 @@ export const SettingsPage: React.FC = () => {
       </div>
 
 
-      {/* Logout Confirmation Modal */}
-      <AnimatePresence>
-        {
-          showLogoutConfirm && (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setShowLogoutConfirm(false)}
-                className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              />
-              <motion.div
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
-                className="relative bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl overflow-hidden"
-              >
-                <div className="flex flex-col items-center text-center">
-                  <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
-                    <LogOut className="w-8 h-8 text-red-500 ml-1" />
-                  </div>
-
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">
-                    Sign Out of Velvii?
-                  </h3>
-
-                  <p className="text-sm text-gray-500 mb-6">
-                    Are you sure you want to sign out? You'll need to sign in again to use the app.
-                  </p>
-
-                  <div className="grid grid-cols-2 gap-3 w-full">
-                    <button
-                      onClick={() => setShowLogoutConfirm(false)}
-                      className="px-4 py-3 rounded-xl font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={confirmSignOut}
-                      className="px-4 py-3 rounded-xl font-semibold text-white bg-red-500 hover:bg-red-600 transition-colors shadow-lg shadow-red-500/30"
-                    >
-                      Sign Out
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-          )
-        }
-      </AnimatePresence >
     </div >
   );
 };
@@ -610,7 +568,6 @@ interface SettingsButtonProps {
   label: string;
   subtitle?: string;
   hasVIP?: boolean;
-  hasNotification?: boolean;
   onClick: () => void;
 }
 
@@ -620,7 +577,6 @@ const SettingsButton: React.FC<SettingsButtonProps> = ({
   label,
   subtitle,
   hasVIP,
-  hasNotification,
   onClick,
 }) => {
   return (
@@ -646,9 +602,6 @@ const SettingsButton: React.FC<SettingsButtonProps> = ({
 
       {/* Right Side */}
       <div className="flex items-center gap-2 flex-shrink-0">
-        {hasNotification && (
-          <div className="w-2 h-2 bg-orange-500 rounded-full" />
-        )}
         <ChevronRight className="w-5 h-5 text-gray-400" />
       </div>
     </button>
@@ -657,13 +610,20 @@ const SettingsButton: React.FC<SettingsButtonProps> = ({
 
 // Toggle Component
 interface ToggleProps {
+  label: string;
+  disabled?: boolean;
   value: boolean;
   onChange: (value: boolean) => void;
 }
 
-const Toggle: React.FC<ToggleProps> = ({ value, onChange }) => {
+const Toggle: React.FC<ToggleProps> = ({ label, disabled, value, onChange }) => {
   return (
     <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={value}
+      disabled={disabled}
       onClick={() => onChange(!value)}
       className={`relative w-12 h-7 rounded-full transition-colors ${value ? 'bg-orange-500' : 'bg-gray-300'
         }`}

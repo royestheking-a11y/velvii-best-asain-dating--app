@@ -11,45 +11,26 @@ router.get('/:userId', async (req, res) => {
         const matches = await Match.find({
             $or: [{ user1Id: userId }, { user2Id: userId }]
         });
+        if (!matches.length) return res.json([]);
 
-        const populatedMatches = await Promise.all(matches.map(async (match) => {
-            // Determine the "other" user
-            const otherUserId = match.user1Id === userId ? match.user2Id : match.user1Id;
-
-            // Fetch User Details
-            const user = await User.findOne({ _id: otherUserId }); // Assuming _id is the String ID we store
-            // If using custom id field instead of _id:
-            // const user = await User.findOne({ id: otherUserId }); 
-            // Checked User.js model: id is a String field. _id is Mongo's default. 
-            // The seeding logic uses `_id: newId` or just `id: newId`?
-            // Step 215 seed output says "Connected to DB".
-            // Seed script likely used `new User(data)`. User model has `id: { type: String, required: true, unique: true }`.
-            // So I should query by `id`, not `_id`. THIS IS CRITICAL.
-            // Wait, Mongoose users `_id` by default. If I defined `id` field in Schema, I should use it.
-
-            // Fetch User Details (Check both _id and id)
-            const userDetail = await User.findOne({
-                $or: [
-                    { _id: otherUserId },
-                    { id: otherUserId }
-                ]
-            });
-
-            // Fetch Last Message
-            const lastMessage = await Message.findOne({ matchId: match.id })
-                .sort({ createdAt: -1 });
-
-            return {
-                match,
-                user: userDetail,
-                lastMessage
-            };
+        const otherId = match => match.user1Id === userId ? match.user2Id : match.user1Id;
+        const userIds = [...new Set(matches.map(otherId))].filter(id => /^[a-f\d]{24}$/i.test(id));
+        const [users, latestMessages] = await Promise.all([
+            User.find({ _id: { $in: userIds } }).select('-password -googleSubject'),
+            Message.aggregate([
+                { $match: { matchId: { $in: matches.map(match => match.id) } } },
+                { $sort: { matchId: 1, createdAt: -1, _id: -1 } },
+                { $group: { _id: '$matchId', message: { $first: '$$ROOT' } } },
+            ]),
+        ]);
+        const usersById = new Map(users.map(user => [user.id, user]));
+        const messagesByMatch = new Map(latestMessages.map(({ _id, message }) =>
+            [_id, Message.hydrate(message)]
+        ));
+        res.json(matches.flatMap(match => {
+            const user = usersById.get(otherId(match).toLowerCase());
+            return user ? [{ match, user, lastMessage: messagesByMatch.get(match.id) ?? null }] : [];
         }));
-
-        // Filter out matches where user might represent a deleted account (null user)
-        const validMatches = populatedMatches.filter(m => m.user);
-
-        res.json(validMatches);
     } catch (error) {
         console.error("Error fetching matches:", error);
         res.status(500).json({ error: 'Server error' });

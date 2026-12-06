@@ -67,10 +67,19 @@ const smartFetch = async <T>(key: string, fetchFn: () => Promise<T>, ttl = 5 * 6
 };
 
 export const users = {
-    getAll: async (): Promise<User[]> => {
-        // Use smart caching for feed
-        const response = await api.get('/users/me/discovery', accountRequest());
-        return response.data;
+    getDiscovery: async (userId: string): Promise<User[]> => {
+        const { data } = await api.get('/users/me/discovery', {
+            ...accountRequest(), params: { unseen: true }, timeout: 25000,
+        });
+        if (!Array.isArray(data)) return data.profiles;
+
+        // Older deployments return the full candidate list.
+        const [swipes, existingMatches] = await Promise.all([actions.getSwipes(userId), matches.getAll(userId)]);
+        const excluded = new Set([
+            ...swipes.map(swipe => swipe.targetUserId),
+            ...existingMatches.map(match => match.user?.id),
+        ]);
+        return data.filter(user => !excluded.has(user.id));
     },
     getById: async (id: string): Promise<User> => {
         return smartFetch(`user_${id}`, async () => {
@@ -111,13 +120,19 @@ export const users = {
     }
 };
 
+type MatchSummary = { match: Match; user: User; lastMessage: Message | null };
+const pendingMatchLists = new Map<string, Promise<MatchSummary[]>>();
+
 export const matches = {
-    getAll: async (userId: string): Promise<any[]> => {
-        // Returns { match, user, lastMessage }[]
-        // Disable caching for real-time accuracy, or use very short TTL
-        // For standard chat apps, matches/conversations should be fresh.
-        const response = await api.get(`/matches/${userId}`);
-        return response.data;
+    getAll: (userId: string): Promise<MatchSummary[]> => {
+        const pending = pendingMatchLists.get(userId);
+        if (pending) return pending;
+
+        const request = api.get<MatchSummary[]>(`/matches/${userId}`, { timeout: 25000 })
+            .then(response => response.data)
+            .finally(() => pendingMatchLists.delete(userId));
+        pendingMatchLists.set(userId, request);
+        return request;
     },
     getById: async (matchId: string): Promise<any> => {
         return smartFetch(`match_${matchId}`, async () => {

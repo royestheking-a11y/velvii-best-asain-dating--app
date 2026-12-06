@@ -15,4 +15,6 @@ likeSchema.set('toJSON', {
     }
 });
 
+likeSchema.index({ toUserId: 1, fromUserId: 1 });
+
 module.exports = mongoose.model('Like', likeSchema);

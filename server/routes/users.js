@@ -2,6 +2,9 @@ const { getAdultAge } = require('../utils/age');
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
+const Like = require('../models/Like');
+const Match = require('../models/Match');
+const SwipeAction = require('../models/SwipeAction');
 const { upload } = require('../config/cloudinary');
 
 const ProfileVisit = require('../models/ProfileVisit');
@@ -74,18 +77,30 @@ router.put('/me/password', requireAccountSession, async (req, res, next) => {
 
 router.get('/me/discovery', requireAccountSession, async (req, res, next) => {
     try {
-        const senders = await require('../models/Like').distinct('fromUserId', { toUserId: req.accountId });
+        const accountId = req.accountId;
+        const onlyUnseen = req.query.unseen === 'true';
+        const [senders, swipedIds, existingMatches] = await Promise.all([
+            Like.distinct('fromUserId', { toUserId: accountId }),
+            onlyUnseen ? SwipeAction.distinct('targetUserId', { userId: accountId }) : [],
+            onlyUnseen ? Match.find({ $or: [{ user1Id: accountId }, { user2Id: accountId }] })
+                .select('user1Id user2Id -_id').lean() : [],
+        ]);
+        const excluded = [accountId, ...swipedIds, ...existingMatches.map(match =>
+            match.user1Id === accountId ? match.user2Id : match.user1Id
+        )];
+        const isObjectId = id => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id);
         const users = await User.find({
-            _id: { $ne: req.accountId }, isProfileComplete: true,
-            $or: [{ 'settings.privacy.onlyShowToLiked': { $ne: true } }, { _id: { $in: senders.filter(id => /^[a-f\d]{24}$/i.test(id)) } }]
-        }).limit(200);
-        res.json(users.map(user => {
+            _id: { $nin: excluded.filter(isObjectId) }, isProfileComplete: true,
+            $or: [{ 'settings.privacy.onlyShowToLiked': { $ne: true } }, { _id: { $in: senders.filter(isObjectId) } }]
+        }).select('-password -googleSubject').limit(200);
+        const profiles = users.map(user => {
             const profile = user.toJSON();
             if (profile.settings?.privacy?.privatePhotos) profile.photos = profile.photos.slice(0, 1);
             if (profile.settings?.privacy?.showLastActive === false) delete profile.lastActive;
             if (profile.settings?.privacy?.showOnlineStatus === false) profile.isOnline = false;
             return profile;
-        }));
+        });
+        res.json(onlyUnseen ? { profiles } : profiles);
     } catch (error) { next(error); }
 });
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, MapPin, Navigation, Search, Check, Globe } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { LocationService, LocationResult } from '@/utils/location';
@@ -17,6 +17,9 @@ export const LocationSettingsPage: React.FC<LocationSettingsPageProps> = ({ onCl
     const [searchResults, setSearchResults] = useState<LocationResult[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [isLocating, setIsLocating] = useState(false);
+
+    const searchRequest = useRef(0);
+    const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
         if (currentUser) {
@@ -56,24 +59,28 @@ export const LocationSettingsPage: React.FC<LocationSettingsPageProps> = ({ onCl
     };
 
     const handleSearch = async (query: string) => {
+        const request = ++searchRequest.current;
         setSearchQuery(query);
-        if (query.length < 3) {
-            setSearchResults([]);
+        setSearchResults([]);
+        if (query.trim().length < 3) {
+            setIsSearching(false);
             return;
         }
 
         setIsSearching(true);
         try {
-            const results = await LocationService.searchCities(query);
-            setSearchResults(results);
+            const results = await LocationService.searchCities(query.trim());
+            if (request === searchRequest.current) setSearchResults(results);
         } catch (error) {
             console.error(error);
         } finally {
-            setIsSearching(false);
+            if (request === searchRequest.current) setIsSearching(false);
         }
     };
 
     const selectLocation = (result: LocationResult) => {
+        searchRequest.current++;
+        setIsSearching(false);
         setCurrentLocation({
             city: result.city,
             country: result.country,
@@ -85,7 +92,8 @@ export const LocationSettingsPage: React.FC<LocationSettingsPageProps> = ({ onCl
     };
 
     const handleSave = async () => {
-        if (!currentLocation) return;
+        if (!currentLocation || isSaving || isLocating) return;
+        setIsSaving(true);
 
         try {
             await updateCurrentUser({ location: currentLocation, isAutoLocation: isAuto });
@@ -93,11 +101,13 @@ export const LocationSettingsPage: React.FC<LocationSettingsPageProps> = ({ onCl
             onClose();
         } catch {
             toast.error('Could not save your location.');
+        } finally {
+            setIsSaving(false);
         }
     };
 
     return (
-        <div className="fixed inset-0 z-50 bg-white overflow-y-auto">
+        <div className="velvii-settings-screen fixed inset-0 z-50 bg-white overflow-y-auto">
             {/* Header */}
             <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 z-10">
                 <button
@@ -209,9 +219,10 @@ export const LocationSettingsPage: React.FC<LocationSettingsPageProps> = ({ onCl
                 <div className="pt-4">
                     <button
                         onClick={handleSave}
+                        disabled={!currentLocation || isSaving || isLocating}
                         className="w-full py-4 bg-orange-500 text-white rounded-xl font-bold text-lg hover:bg-orange-600 transition-colors shadow-lg shadow-orange-500/20"
                     >
-                        Save Changes
+                        {isSaving ? 'Saving…' : 'Save Changes'}
                     </button>
                 </div>
 

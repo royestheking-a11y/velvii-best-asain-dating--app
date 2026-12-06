@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   X, Edit, Shield, Heart, MapPin, Briefcase, GraduationCap,
   Ruler, Star, Clock, User, Crown, ChevronRight, Settings,
-  MessageSquare, Share2, Flag, BadgeCheck
+  MessageSquare, Share2, Flag, BadgeCheck, ChevronLeft
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -44,7 +44,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
   }, [userId, showVerification]);
 
   const handleSaveProfile = () => {
-    // Context updates automatically
+    setCurrentPhotoIndex(0);
   };
 
   if (!currentUser) return null;
@@ -53,6 +53,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
     return <VerificationPage onClose={() => setShowVerification(false)} />;
   }
 
+  const photos = currentUser.photos || [];
+  const photoIndex = currentPhotoIndex < photos.length ? currentPhotoIndex : 0;
+  const changePhoto = (step: number) => setCurrentPhotoIndex((photoIndex + step + photos.length) % photos.length);
+
   return (
     <>
       <div className="velvii-detail-screen owned-profile-view fixed inset-0 z-40 overflow-y-auto">
@@ -60,42 +64,27 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
         <div className="owned-profile-hero relative">
           <AnimatePresence mode="wait">
             <motion.img
-              key={currentPhotoIndex}
-              src={currentUser.photos[currentPhotoIndex] || currentUser.photos[0] || "/pwa-192x192.png"}
-              alt={currentUser.fullName}
+              key={photos[photoIndex] || 'placeholder'}
+              src={photos[photoIndex] || "/pwa-192x192.png"}
+              alt={photos.length ? `${currentUser.fullName}, photo ${photoIndex + 1} of ${photos.length}` : 'No profile photo'}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.15 }}
               className="owned-profile-photo"
-              // Add simple tap navigation
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                if (x < rect.width / 2) {
-                  setCurrentPhotoIndex(prev => prev === 0 ? currentUser.photos.length - 1 : prev - 1);
-                } else {
-                  setCurrentPhotoIndex(prev => prev === currentUser.photos.length - 1 ? 0 : prev + 1);
-                }
-              }}
             />
           </AnimatePresence>
 
-          {/* Photo Indicators */}
-          {currentUser.photos.length > 1 && (
-            <div className="absolute top-2 left-0 right-0 flex gap-1 px-2 z-30">
-              {currentUser.photos.map((_, index) => (
-                <div
-                  key={index}
-                  className={`h-1 flex-1 rounded-full transition-all duration-300 ${index === currentPhotoIndex ? 'bg-white' : 'bg-white/40'
-                    }`}
-                />
-              ))}
+          {photos.length > 1 && (
+            <div className="owned-profile-gallery" aria-label="Profile photos">
+              <button type="button" aria-label="Previous photo" onClick={() => changePhoto(-1)}><ChevronLeft size={20} /></button>
+              <span aria-live="polite">{photoIndex + 1} / {photos.length}</span>
+              <button type="button" aria-label="Next photo" onClick={() => changePhoto(1)}><ChevronRight size={20} /></button>
             </div>
           )}
 
           {/* Gradient Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80 pointer-events-none z-10" />
+          <div className="owned-profile-scrim pointer-events-none" />
 
           {/* Top Actions - High Z-Index for clickability */}
           <div className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between z-50">
@@ -120,10 +109,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onClose }) => {
             <div className="flex items-end justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <h1 className="text-4xl font-bold text-white drop-shadow-lg">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-white drop-shadow-lg">
                     {currentUser.fullName}
                   </h1>
-                  <span className={`text-3xl font-bold text-white drop-shadow-lg ${currentUser.settings?.privacy?.hideAge ? 'opacity-50' : ''}`}>
+                  <span className={`text-2xl font-bold text-white drop-shadow-lg ${currentUser.settings?.privacy?.hideAge ? 'opacity-50' : ''}`}>
                     {currentUser.age}
                     {currentUser.settings?.privacy?.hideAge && <span className="text-xs ml-1">(Hidden)</span>}
                   </span>

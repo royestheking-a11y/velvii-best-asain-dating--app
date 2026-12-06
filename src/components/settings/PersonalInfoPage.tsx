@@ -45,7 +45,7 @@ export const PersonalInfoPage: React.FC<PersonalInfoPageProps> = ({ onClose }) =
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-white overflow-y-auto">
+    <div className="velvii-settings-screen fixed inset-0 z-50 bg-white overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-4 flex items-center justify-between z-10">
         <div className="flex items-center gap-4">
